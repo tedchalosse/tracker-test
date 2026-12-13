@@ -1,7 +1,7 @@
-name: Tracker Test 1.1.1-test.3
+name: Tracker Test 1.1.1-test.4
 on:
   push:
-    branches: ['test-1.1.1-test.3']
+    branches: ['test-1.1.1-test.4']
 permissions:
   contents: write
 jobs:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           git apply ../max.patch
-          test "$(node -p "require('./package.json').version")" = "1.1.1-test.3"
+          test "$(node -p "require('./package.json').version")" = "1.1.1-test.4"
       - name: Installer NSIS
         shell: pwsh
         run: |
@@ -60,4 +60,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           test "$GITHUB_REPOSITORY" = "tedchalosse/tracker-test"
-          gh release create v1.1.1-test.3 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tracker 1.1.1-test.3 – Max et les paliers" --notes "Canal Test uniquement. Max rappelle les paliers SimBrief sans ordonner de montée. Comparaison avec le F-PLN visible du Fenix et la liaison ATC locale quand ils sont disponibles." dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.3.exe dist/latest.yml
+          gh release create v1.1.1-test.4 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tracker 1.1.1-test.4 – Roulage avec noms composés" --notes "Canal Test uniquement. Le Tracker conserve les noms composés des voies de roulage, dont LINK 28." dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.4.exe dist/latest.yml
