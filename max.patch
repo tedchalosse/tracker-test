@@ -1,0 +1,351 @@
+diff --git a/package-lock.json b/package-lock.json
+index 6017264..a6e21a5 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "air-france-virtuel-tracker",
+-  "version": "1.1.1-test.2",
++  "version": "1.1.1-test.3",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "air-france-virtuel-tracker",
+-      "version": "1.1.1-test.2",
++      "version": "1.1.1-test.3",
+       "license": "UNLICENSED",
+       "dependencies": {
+         "@supabase/supabase-js": "^2.119.2",
+diff --git a/package.json b/package.json
+index 0687e98..2dceade 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "air-france-virtuel-tracker",
+-  "version": "1.1.1-test.2",
++  "version": "1.1.1-test.3",
+   "description": "Tracker de vol (ACARS) Air France Virtuel pour Microsoft Flight Simulator",
+   "main": "src/main.js",
+   "scripts": {
+diff --git a/renderer/app.js b/renderer/app.js
+index 472cbc2..2178a4e 100644
+--- a/renderer/app.js
++++ b/renderer/app.js
+@@ -395,7 +395,7 @@ function adviceFor(p) {
+   const dep = pl ? pl.origin.icao : 'le départ';
+   const arr = pl ? pl.destination.icao : 'l’arrivée';
+   const fl = pl && pl.cruiseAlt ? 'FL' + Math.round(pl.cruiseAlt / 100) : 'ton niveau de croisière';
+-  const steps = pl && pl.steps && pl.steps.length ? ' Paliers prévus : ' + pl.steps.map((s) => 'FL' + Math.round(s.alt / 1000) * 10 + ' à ' + s.ident).join(', ') + '.' : '';
++  const steps = pl && pl.steps && pl.steps.length ? ' Paliers prévus : ' + pl.steps.map((s) => 'FL' + Math.round(s.alt / 100) + ' à ' + s.ident).join(', ') + '.' : '';
+   const LP = livePlan(pl);
+   const wDep = pl ? windOf(LP.metarDep) : '';
+   const wArr = pl ? windOf(LP.metarArr) : '';
+@@ -616,7 +616,7 @@ function renderPlan() {
+   const box = $('planBox');
+   if (!p) { box.hidden = true; return; }
+   box.hidden = false;
+-  const steps = p.steps && p.steps.length ? p.steps.map((s) => 'FL' + Math.round(s.alt / 1000) * 10 + ' à ' + esc(s.ident)).join(', ') : 'aucun';
++  const steps = p.steps && p.steps.length ? p.steps.map((s) => 'FL' + Math.round(s.alt / 100) + ' à ' + esc(s.ident)).join(', ') : 'aucun';
+   box.innerHTML =
+     '<div><div class="k">Vol</div><b>' + esc(p.callsign || '—') + '</b></div>' +
+     '<div><div class="k">Appareil (SimBrief)</div><b>' + esc(p.aircraft || '—') + '</b></div>' +
+@@ -960,15 +960,11 @@ afv.on('flight:event', (e) => {
+     const txt = 'TOD atteint : commence la descente maintenant.';
+     addAlert('TOD atteint', txt, 'red');
+     maxSays(txt);
+-  } else if (e.type === 'stepSoon') {
+-    const m = e.minutes != null ? Math.max(1, Math.round(e.minutes)) : null;
+-    const txt = 'Palier de montée ' + (m ? 'dans environ ' + m + ' minute' + (m > 1 ? 's' : '') : 'bientôt') + ' : à ' + e.ident + ', on monte au FL' + Math.round(e.alt / 1000) * 10 + '. Prépare la montée' + (S.batc ? ' et demande-la au contrôle' : '') + '.';
+-    addAlert('Palier de montée', txt);
+-    maxSays(txt);
+-  } else if (e.type === 'step') {
+-    const txt = 'Palier : ' + e.ident + ', monte au FL' + Math.round(e.alt / 1000) * 10 + ' maintenant.';
+-    addAlert('Palier de montée', txt);
+-    maxSays(txt);
++  } else if (e.type === 'stepSoon' || e.type === 'step') {
++    if (e.note) {
++      addAlert('Palier prévu par SimBrief', e.note.text);
++      if (e.note.voice) maxSays(e.note.text);
++    }
+   } else if (e.type === 'landing') {
+     const lvl = e.level === 'normal' ? '' : (e.level === 'dur' ? 'red' : 'red');
+     const txt = e.level === 'normal' ? 'Bel atterrissage : ' + e.rate + ' ft/min.' : 'Atterrissage dur : ' + e.rate + ' ft/min.';
+@@ -2253,7 +2249,7 @@ function renderBriefing(pl, auto, quiet) {
+   const ete = pl.eteSec ? Math.floor(pl.eteSec / 3600) + ' h ' + String(Math.round(pl.eteSec % 3600 / 60)).padStart(2, '0') : '';
+   const fl = pl.cruiseAlt ? 'FL' + String(Math.round(pl.cruiseAlt / 100)).padStart(3, '0') : '';
+   const t = (kg) => kg ? fmt(kg / 1000, 1) + ' t' : '';
+-  const steps = (pl.steps || []).map((s) => 'FL' + Math.round(s.alt / 1000) * 10 + ' à ' + s.ident).join(', ');
++  const steps = (pl.steps || []).map((s) => 'FL' + Math.round(s.alt / 100) + ' à ' + s.ident).join(', ');
+   const wind = pl.avgWindComp ? (pl.avgWindComp > 0 ? 'vent arrière moyen ' + pl.avgWindComp + ' kt' : 'vent de face moyen ' + (-pl.avgWindComp) + ' kt') : '';
+   // conseils de Max selon la météo
+   const tips = [];
+@@ -2301,7 +2297,7 @@ function renderBriefing(pl, auto, quiet) {
+       li('Altitude', lvl + (T.vs > 300 ? ', en montée' : T.vs < -300 ? ', en descente' : '')) + li('Vitesse sol', T.gs != null ? Math.round(T.gs) + ' kt' : '') +
+       li('Vent actuel', T.windKt != null ? 'du ' + String(Math.round(T.windDir || 0)).padStart(3, '0') + '° · ' + Math.round(T.windKt) + ' kt' : '') +
+       li('Distance restante', o.remaining != null ? fmt(o.remaining) + ' NM' : '') + li('Arrivée estimée', o.eta ? hhZ(o.eta) : '') +
+-      li('Prochain point', o.next ? o.next.ident : '') + li('Prochain palier', nextStep ? 'FL' + Math.round(nextStep.alt / 1000) * 10 + ' à ' + nextStep.ident : '') +
++      li('Prochain point', o.next ? o.next.ident : '') + li('Prochain palier', nextStep ? 'FL' + Math.round(nextStep.alt / 100) + ' à ' + nextStep.ident : '') +
+       li('TOD', S.lastTod && S.lastTod.passed && S.phase != null && S.phase < 5 ? 'passé' : S.lastTod && S.lastTod.distNm != null && S.phase != null && S.phase < 5 ? fmt(S.lastTod.distNm) + ' NM' + (S.lastTod.minutes != null ? ' · ' + Math.round(S.lastTod.minutes) + ' min' : '') : '') +
+       li('Carburant à bord', T.fuelKg != null ? t(T.fuelKg) + (fuelGap != null ? ' (' + (fuelGap >= 0 ? '+' : '−') + fmt(Math.abs(fuelGap) / 1000, 1) + ' t / plan)' : '') : '') + '</div>';
+     if (fuelGap != null && fuelGap < -1000 && /sans difficulté/.test(tips[0])) tips.shift();
+diff --git a/renderer/askmax.js b/renderer/askmax.js
+index 0f3e4f8..529b10b 100644
+--- a/renderer/askmax.js
++++ b/renderer/askmax.js
+@@ -7,7 +7,7 @@
+   const dur = (min) => { min = Math.max(0, Math.round(min)); return min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min <= 1 ? (min ? '1 minute' : 'moins d’une minute') : min + ' minutes'; };
+   const hhmm = (t) => new Date(t).toISOString().slice(11, 16).replace(':', 'h') + ' UTC';
+   const alt = (a) => a >= 18000 ? 'niveau ' + Math.round(a / 100) : fmt(Math.round(a / 10) * 10) + ' pieds';
+-  const fl = (a) => 'FL' + Math.round(a / 1000) * 10;
++  const fl = (a) => 'FL' + Math.round(a / 100);
+   const rwy = (ap) => ap && ap.rwy ? 'piste ' + ap.rwy : 'piste non précisée dans le plan';
+   function wind(metar) {
+     const m = /\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b/.exec(metar || '');
+@@ -113,7 +113,7 @@
+     { id: 'star', k: /\bstar\b|arrivee standard/, a: (c) => c.arrAdv && c.arrAdv.adv && c.arrAdv.adv.star ? 'STAR conseillée pour la piste ' + c.arrAdv.rwy + ' : ' + c.arrAdv.adv.star.name + (c.arrAdv.adv.star.fromPlan ? ', celle de ton plan SimBrief.' : '. Ton plan SimBrief prévoyait la ' + (c.plan && c.plan.star || '?') + '.') : c.plan && c.plan.star ? 'STAR prévue : ' + c.plan.star + ', ' + rwy(c.plan.destination) + '.' : 'Pas de STAR dans le plan.' },
+     { id: 'degagement', k: /\b(degagement|alternate|altn|deroutement)/, a: (c) => c.plan && c.plan.alternate && c.plan.alternate.icao ? 'Dégagement prévu : ' + c.plan.alternate.icao + (c.plan.alternate.name ? ', ' + c.plan.alternate.name : '') + (c.plan.alternate.rwy ? ', piste ' + c.plan.alternate.rwy : '') + '.' : 'Pas de dégagement dans le plan.' },
+     { id: 'point', k: /\b(prochain point|waypoint|prochain fix|point suivant|balise)/, a: (c) => c.ops && c.ops.next ? 'Prochain point : ' + c.ops.next.ident + (c.ops.next.cum != null && c.ops.along != null ? ', dans ' + fmt(Math.max(0, c.ops.next.cum - c.ops.along)) + ' nautiques' : '') + '.' : 'Je n’ai pas le prochain point sans plan SimBrief.' },
+-    { id: 'palier', k: /\b(pall?i?e[rsz]{0,2}|pall?ier|step ?climbs?|step|monter plus haut|remonter)\b/, a: (c) => c.plan && c.plan.steps && c.plan.steps.length ? 'Paliers prévus : ' + c.plan.steps.map((s) => fl(s.alt) + ' à ' + s.ident).join(', ') + '.' : 'Pas de palier prévu dans le plan.' },
++    { id: 'palier', k: /\b(pall?i?e[rsz]{0,2}|pall?ier|step ?climbs?|step|monter plus haut|remonter)\b/, a: (c) => c.plan && c.plan.steps && c.plan.steps.length ? 'Paliers prévus par SimBrief : ' + c.plan.steps.map((s) => fl(s.alt) + ' à ' + s.ident).join(', ') + '.' : 'Pas de palier prévu dans le plan.' },
+     { id: 'transition', k: /\btransition\b/, a: (c) => !c.plan ? 'Pas de plan SimBrief.' : [c.plan.transAlt ? 'altitude de transition au départ ' + fmt(c.plan.transAlt) + ' pieds' : '', c.plan.transLevel ? 'niveau de transition à l’arrivée ' + fl(c.plan.transLevel) : ''].filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase()) + '.' || 'Pas d’info de transition dans le plan.' },
+     { id: 'tod', k: /\b(tod|t o d|top of descent|top de descente|debut de (la )?descente|descen(d|te)|on descend quand)/, a: (c) => {
+       if (c.phase != null && c.phase >= 5) return 'Le TOD est passé, on est en descente.';
+diff --git a/src/changelog.json b/src/changelog.json
+index 1e4d975..450d9cf 100644
+--- a/src/changelog.json
++++ b/src/changelog.json
+@@ -1,4 +1,5 @@
+ [
++  {"version":"1.1.1-test.3","date":"2026-12-13","added":["Comparaison ponctuelle avec le palier visible sur le F-PLN du Fenix et la liaison ATC locale."],"removed":["Ordre de montée automatique de Max au passage du point SimBrief."],"fixed":["Priorité aux paliers explicites de SimBrief et affichage des niveaux sans arrondi au millier de pieds."]},
+   {"version":"1.1.1-test.2","date":"2026-12-13","added":["Choix du canal Stable ou Test dans Mises à jour. Vérification automatique toutes les quatre heures."],"removed":[],"fixed":["Protection contre un changement de canal pendant un téléchargement."]},
+   {
+     "version": "1.1.0-beta",
+diff --git a/src/flight.js b/src/flight.js
+index b26e2d6..6972cad 100644
+--- a/src/flight.js
++++ b/src/flight.js
+@@ -184,9 +184,9 @@ class FlightEngine {
+         ev.push({ type: 'todNow', distNm: dist });
+       }
+     }
+-    // Paliers de montée (SimBrief) : préparation environ 5 minutes avant, puis « monte maintenant » au point.
++    // Paliers de montée (SimBrief) : préparation environ 5 minutes avant, puis rappel visuel au point.
+     // Si la route passe à côté du point, l'annonce part quand on commence à s'en éloigner.
+-    if (plan && plan.steps && plan.steps.length && air && (cur === P.CLIMB || cur === P.CRUISE)) {
++    if (plan && plan.steps && plan.steps.length && air && cur === P.CRUISE) {
+       this.stepMin = this.stepMin || {};
+       for (const st of plan.steps) {
+         const k = 'step-' + st.ident;
+diff --git a/src/main.js b/src/main.js
+index a5a7e18..f44c1c0 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -6,6 +6,7 @@ const fs = require('fs');
+ const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron');
+ const { SimLink } = require('./sim');
+ const { FlightEngine, PHASES } = require('./flight');
++const { advisory } = require('./paliers');
+ const { fetchOfp } = require('./simbrief');
+ const { DemoFlight, demoPlan } = require('./demo');
+ const { autoUpdater } = require('electron-updater');
+@@ -245,6 +246,16 @@ function handleTelemetry(t) {
+   const evs = flight.engine.update(t, t.time);
+   for (const e of evs) {
+     flight.log.push({ time: new Date().toISOString(), ...e });
++    if (e.type === 'step' || e.type === 'stepSoon') {
++      const current = flight;
++      const liveFlight = current.mode !== 'demo' && !current.demo;
++      advisory(e, current.plan, t.zuluSec, liveFlight && store.settings.batcSync !== false,
++        liveFlight && !!sim.fenix()).then(note => {
++        if (note && current === flight && !flightPaused && current.engine.phase === 4 &&
++            current.engine.last?.alt < e.alt - 300) send('flight:event', { ...e, note });
++      }).catch(() => jlog('vol', 'Rappel de palier indisponible'));
++      continue;
++    }
+     if (e.type === 'landing') onLanding(e);
+     send('flight:event', e);
+     if (e.type === 'phase' && e.phase === PHASES.length - 1) finishFlight();
+diff --git a/src/paliers.js b/src/paliers.js
+new file mode 100644
+index 0000000..74ad0e6
+--- /dev/null
++++ b/src/paliers.js
+@@ -0,0 +1,65 @@
++'use strict';
++// Lecture ponctuelle uniquement. Max ne demande ni ne commande un changement de niveau.
++const http = require('http');
++
++function local(port, path, body) {
++  return new Promise(resolve => {
++    const req = http.request({ host: '127.0.0.1', port, path, method: body ? 'POST' : 'GET',
++      headers: body ? { 'Content-Type': 'application/json' } : {} }, res => {
++      let raw = '';
++      res.setEncoding('utf8');
++      res.on('data', chunk => { raw += chunk; if (raw.length > 65536) req.destroy(); });
++      res.on('error', () => resolve(null));
++      res.on('end', () => {
++        try { resolve(res.statusCode === 200 ? JSON.parse(raw) : null); } catch { resolve(null); }
++      });
++    });
++    const timer = setTimeout(() => { req.destroy(); resolve(null); }, 1000);
++    req.on('close', () => { clearTimeout(timer); resolve(null); });
++    req.on('error', () => resolve(null));
++    req.end(body ? JSON.stringify(body) : undefined);
++  });
++}
++
++function sameFlight(plan, state) {
++  const clean = s => String(s || '').replace(/\s/g, '').toUpperCase();
++  const match = (a, b) => !!clean(a) && clean(a) === clean(b);
++  return state?.app === 'ATC' && match(plan?.callsign, state.plan?.callsign)
++    && match(plan.origin?.icao, state.plan.origin) && match(plan.destination?.icao, state.plan.dest);
++}
++
++// Ne comparer que le S/C proche dans le temps sur une page F-PLN effectivement visible.
++function visibleStep(xml, zulu, minutes) {
++  if (typeof xml !== 'string' || !Number.isFinite(zulu)) return null;
++  const plain = s => s.replace(/[acgmwysl]/g, '').replace(/#/g, '-').trim();
++  const lines = [...xml.matchAll(/<line\b[^>]*>([^<]*)<\/line>/g)].map(m => plain(m[1]));
++  const title = plain(xml.match(/<title\b[^>]*>([^<]*)/)?.[1] || '');
++  if (!/F-PLN|\bFROM\b/.test(title + ' ' + lines[0]) || /DIR|TMPY/.test(title)) return null;
++  for (let i = 0; i < lines.length; i++) {
++    const m = lines[i].match(/\(S\/C\).*?\b([01]\d|2[0-3])([0-5]\d)\b/);
++    if (!m) continue;
++    const delta = Number(m[1]) * 60 + Number(m[2]) - zulu / 60 - minutes;
++    if (Math.abs((delta + 2160) % 1440 - 720) > 3) continue;
++    for (const row of lines.slice(i + 1)) {
++      if (/\((S\/C|T\/D|S\/D)\)|DEST|DISCONTINUITY/.test(row)) break;
++      const fl = row.match(/FL\s?(\d{3})$/);
++      if (fl) return Number(fl[1]) * 100;
++    }
++  }
++  return null;
++}
++
++async function advisory(event, plan, zulu, sync, fenix, read = local) {
++  const query = 'query { dataRef { left: dataRef(name: "aircraft.mcdu1.display") { value } right: dataRef(name: "aircraft.mcdu2.display") { value } } }';
++  const [state, screens] = await Promise.all([
++    sync ? read(47820, '/copilote/etat') : null,
++    fenix ? read(8083, '/graphql', { query }) : null
++  ]);
++  const atc = sameFlight(plan, state) ? state : null;
++  const levels = ['left', 'right'].map(k => visibleStep(screens?.data?.dataRef?.[k]?.value, zulu, event.minutes || 0)).filter(Boolean);
++  if (levels.some(alt => alt !== event.alt)) return { text: 'Écart entre le MCDU et SimBrief pour le palier à ' + event.ident + '. Vérifie le plan et la clairance.', voice: false };
++  if (atc && (atc.phase !== 'cruise' || atc.clearedFt >= event.alt || atc.stepOffer || atc.expect)) return null;
++  const when = event.type === 'stepSoon' && event.minutes > 0 ? ' dans environ ' + Math.max(1, Math.round(event.minutes)) + ' min' : '';
++  return { text: 'SimBrief prévoit un palier à ' + event.ident + when + '. Seule la clairance du contrôle fait foi.', voice: event.type === 'stepSoon' };
++}
++module.exports = { advisory, visibleStep };
+diff --git a/src/simbrief.js b/src/simbrief.js
+index f1e0669..11924e8 100644
+--- a/src/simbrief.js
++++ b/src/simbrief.js
+@@ -60,6 +60,20 @@ function parseOfp(j) {
+     if (inCruise && f.alt > prevAlt + 900) steps.push({ ident: f.ident, lat: f.lat, lon: f.lon, alt: f.alt });
+     if (inCruise) prevAlt = Math.max(prevAlt, f.alt);
+   }
++  // Même champ que l’ATC. Ne pas inventer un palier si la liste explicite ne contient que le départ.
++  const explicit = str(g.stepclimb_string).toUpperCase().split(/\s+/)
++    .map(x => /^([A-Z0-9]{2,7})\/(?:[NMK]\d{3,4})?[FA]?(\d{3,4})$/.exec(x)).filter(Boolean);
++  if (explicit.length) {
++    steps.length = 0;
++    let previous = num(g.initial_altitude);
++    for (const [, ident, level] of explicit) {
++      const alt = Number(level) * 100;
++      if (alt <= previous || alt > 60000 || ident === str(o.icao_code)) continue;
++      const fix = fixes.find(f => f.ident === ident);
++      if (fix) steps.push({ ident, lat: fix.lat, lon: fix.lon, alt });
++      previous = alt;
++    }
++  }
+   const tod = fixes.find((f) => f.ident === 'TOD') || null;
+   const toc = fixes.find((f) => f.ident === 'TOC') || null;
+   // SID et STAR prévues (points de la procédure dans le navlog)
+diff --git a/test/askmax.js b/test/askmax.js
+index a1a725b..cca63ce 100644
+--- a/test/askmax.js
++++ b/test/askmax.js
+@@ -35,9 +35,9 @@ t('quelle est la STAR', 'star', /MERLU1A/);
+ t('SID ?', 'sid', /OPAL5A/);
+ t('dégagement', 'degagement', /LFML.*Marseille/);
+ t('prochain point ?', 'point', /MTL.*40 nautiques/);
+-t('les paliers', 'palier', /FL370 à BAXOD/);
+-t('il y aura t\'il des paliez à montez ?', 'palier', /FL370 à BAXOD/);
+-t('step climb prévu ?', 'palier', /FL370/);
++t('les paliers', 'palier', /FL371 à BAXOD/);
++t('il y aura t\'il des paliez à montez ?', 'palier', /FL371 à BAXOD/);
++t('step climb prévu ?', 'palier', /FL371/);
+ t('à quelle altitude on est', 'altitude', /niveau 350.*FL350/);
+ t('vitesse', 'vitesse', /275.*460/);
+ t('vent à l arrivée', 'vent', /050, 6 nœuds/);
+@@ -49,7 +49,7 @@ t('où est-on', 'position', /On est à/);
+ t('on en est où ?', 'phase', /croisière/);
+ t('aide', 'aide', /temps restant/);
+ t('merci Max', 'merci');
+-t('carburant prévu à BAXOD ?', 'pointroute', /BAXOD.*FL370.*4,9 t.*1 h 00.*100 nautiques/);
++t('carburant prévu à BAXOD ?', 'pointroute', /BAXOD.*FL371.*4,9 t.*1 h 00.*100 nautiques/);
+ t('on passe mtl quand', 'pointroute', /MTL \(montelimar\), sur UT225.*vent prévu 268\/45.*-52 degrés.*45 minutes.*40 nautiques/);
+ t('quelle est la route', 'route', /LFPG OPAL5A .* LFMN, 372 nautiques/);
+ t('réserve finale', 'fuelplan', /au bloc 7,1 t.*réserve finale 1,1 t.*extra 0,4 t/);
+@@ -85,7 +85,7 @@ assert.ok(/plan SimBrief/.test(answer('tod', { phase: 4 }).text));
+ assert.strictEqual(answer(AskMax_fromSpeech('combien de temps avant le taude'), { tod: { distNm: 50, minutes: 7 }, phase: 4 }).id, 'tod');
+ console.log('askmax TOD ok');
+ // altitude de croisière
+-for (const q of ['altitude de croisière ?', 'croisière', 'on monte jusqu’où', 'niveau de croisière']) assert.ok(/croisière prévue : FL350.*FL370 à BAXOD/.test(A(q).text), q + ' : ' + A(q).text);
++for (const q of ['altitude de croisière ?', 'croisière', 'on monte jusqu’où', 'niveau de croisière']) assert.ok(/croisière prévue : FL350.*FL371 à BAXOD/.test(A(q).text), q + ' : ' + A(q).text);
+ // piste conseillée : départ par défaut au sol, arrivée en vol
+ const sol = (q, d) => answer(q, Object.assign({}, c, { phase: 0, pistes: { dep: Object.assign({ icao: 'LFPG', planRwy: '27L' }, d) } })).text;
+ assert.ok(/conseille la piste 27L pour décoller de LFPG.*trafic réel.*plan SimBrief/.test(sol('sur quel piste tu me conseille de décollez', { rwy: '27L', source: 'trafic' })));
+diff --git a/test/paliers.js b/test/paliers.js
+index 87cf178..9d040ed 100644
+--- a/test/paliers.js
++++ b/test/paliers.js
+@@ -1,5 +1,5 @@
+ 'use strict';
+-// Paliers de montée SimBrief : Max prévient ~5 minutes avant, puis dit de monter au point (même si la route passe à côté)
++// Paliers de montée SimBrief : Max prévient ~5 minutes avant, puis signale le passage du point (même si la route passe à côté)
+ const assert = require('assert');
+ const { FlightEngine } = require('../src/flight');
+ 
+@@ -40,3 +40,39 @@ assert.strictEqual(fly(0, 37000).length, 0, 'déjà au niveau du palier : pas d
+   assert.strictEqual(fl(44.3, 36000, 35000, 1000), 5, 'près de l’arrivée (≈ 100 NM) : vraie descente');
+ }
+ console.log('PALIERS : TOUS LES TESTS PASSENT');
++
++const { parseOfp } = require('../src/simbrief');
++const { advisory, visibleStep } = require('../src/paliers');
++const data = { origin: { icao_code: 'LFPG' }, destination: { icao_code: 'LFMN' },
++  atc: { callsign: 'LAT2009' }, general: { initial_altitude: 35000, stepclimb_string: 'LFPG/0350' },
++  navlog: { fix: ['TOC', 'CASLU', 'TOD'].map((ident, i) => ({ ident, altitude_feet: i ? 39000 : 35000, pos_lat: 45, pos_long: i + 1 })) } };
++assert.deepStrictEqual(parseOfp(data).steps, []);
++data.general.stepclimb_string += ' CASLU/N0450F370';
++const plan = parseOfp(data);
++assert.strictEqual(plan.steps[0].alt, 37000);
++const screen = '<title>FROM LAT2009</title><line>(S/C) 0003</line><line>CASLU FL390</line>';
++assert.strictEqual(visibleStep(screen, 86280, 5), 39000);
++assert.strictEqual(visibleStep(screen, 43200, 5), null);
++assert.strictEqual(visibleStep(screen.replace('FROM', 'PERF'), 86280, 5), null);
++async function check() {
++  const event = { type: 'stepSoon', minutes: 5, alt: 37000, ident: 'CASLU' };
++  const atc = { app: 'ATC', plan: { callsign: 'LAT 2009', origin: 'LFPG', dest: 'LFMN' }, phase: 'cruise', clearedFt: 35000 };
++  const test = (state, xml, e = event) => advisory(e, plan, 86280, true, true, (port, path, body) => {
++    if (port === 47820) { assert.strictEqual(path, '/copilote/etat'); assert(!body); return state; }
++    assert(body.query.startsWith('query '));
++    return { data: { dataRef: { right: { value: xml } } } };
++  });
++  const conflict = await test(atc, screen);
++  assert(!conflict.voice && conflict.text.includes('Écart'));
++  assert.strictEqual(await test({ ...atc, clearedFt: 37000 }), null);
++  assert.strictEqual(await test({ ...atc, stepOffer: { fl: 370 } }), null);
++  assert.strictEqual(await test({ ...atc, expect: true }), null);
++  assert.strictEqual(await test({ ...atc, phase: 'descent' }), null);
++  for (const state of [atc, null, { ...atc, clearedFt: 39000, plan: { ...atc.plan, callsign: 'LAT1000' } }]) {
++    const n = await test(state);
++    assert(n.voice && n.text.includes('SimBrief') && !/monte|FL\d/i.test(n.text));
++    assert.strictEqual((await test(state, null, { ...event, type: 'step' })).voice, false);
++  }
++  console.log('Rappels Max, ATC et MCDU OK');
++}
++check().catch(err => { console.error(err); process.exitCode = 1; });

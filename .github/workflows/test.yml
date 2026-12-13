@@ -1,0 +1,63 @@
+name: Tracker Test 1.1.1-test.3
+on:
+  push:
+    branches: ['test-1.1.1-test.3']
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: tracker
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: air-france-virtuel/tracker
+          ref: 48717927d4559e5897f5459272787fee75927735
+          path: tracker
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Appliquer la correction de Max
+        shell: bash
+        run: |
+          git apply ../max.patch
+          test "$(node -p "require('./package.json').version")" = "1.1.1-test.3"
+      - name: Installer NSIS
+        shell: pwsh
+        run: |
+          # NSIS déjà présent sur la machine GitHub ? Sinon, le paquet d'electron-builder hébergé sur GitHub
+          # (le même que pour les essais locaux), sans dépendre du site Chocolatey.
+          if ((Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe') -or (Test-Path 'C:\Program Files\NSIS\makensis.exe')) { Write-Host 'NSIS déjà installé'; exit 0 }
+          $url = 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z'
+          for ($i = 1; $i -le 3; $i++) {
+            curl.exe -fsSL --retry 3 -o "$env:RUNNER_TEMP\nsis.7z" $url
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 20
+          }
+          7z x "$env:RUNNER_TEMP\nsis.7z" "-o$env:RUNNER_TEMP\nsis" -y | Out-Null
+          $exe = "$env:RUNNER_TEMP\nsis\Bin\makensis.exe"
+          if (-not (Test-Path $exe)) { $exe = "$env:RUNNER_TEMP\nsis\makensis.exe" }
+          if (-not (Test-Path $exe)) { Write-Error 'makensis introuvable'; exit 1 }
+          "MAKENSIS=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & $exe -VERSION
+      - name: Installer les dépendances
+        run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip
+      - name: Tests du moteur de vol
+        run: npm test
+      - name: Fabriquer l'appli et l'installateur
+        run: npm run dist
+      - name: Publier uniquement dans le dépôt du canal Test
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test "$GITHUB_REPOSITORY" = "tedchalosse/tracker-test"
+          gh release create v1.1.1-test.3 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tracker 1.1.1-test.3 – Max et les paliers" --notes "Canal Test uniquement. Max rappelle les paliers SimBrief sans ordonner de montée. Comparaison avec le F-PLN visible du Fenix et la liaison ATC locale quand ils sont disponibles." dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.3.exe dist/latest.yml
