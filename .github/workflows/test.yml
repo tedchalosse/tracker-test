@@ -1,7 +1,7 @@
-name: Tracker Test 1.1.1-test.4
+name: Tracker Test 1.1.1-test.5
 on:
   push:
-    branches: ['test-1.1.1-test.4']
+    branches: ['test-1.1.1-test.5']
 permissions:
   contents: write
 jobs:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           git apply ../max.patch
-          test "$(node -p "require('./package.json').version")" = "1.1.1-test.4"
+          test "$(node -p "require('./package.json').version")" = "1.1.1-test.5"
       - name: Installer NSIS
         shell: pwsh
         run: |
@@ -52,6 +52,9 @@ jobs:
           ONNXRUNTIME_NODE_INSTALL: skip
       - name: Tests du moteur de vol
         run: npm test
+      - name: Vérifier la carte de roulage dans Electron
+        timeout-minutes: 2
+        run: npx --no-install electron test/taxi-overlay.cjs
       - name: Fabriquer l'appli et l'installateur
         run: npm run dist
       - name: Publier uniquement dans le dépôt du canal Test
@@ -60,4 +63,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           test "$GITHUB_REPOSITORY" = "tedchalosse/tracker-test"
-          gh release create v1.1.1-test.4 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tracker 1.1.1-test.4 – Roulage avec noms composés" --notes "Canal Test uniquement. Le Tracker conserve les noms composés des voies de roulage, dont LINK 28." dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.4.exe dist/latest.yml
+          gh release create v1.1.1-test.5 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tracker 1.1.1-test.5 – Carte de roulage" --notes "Canal Test uniquement. Guidage de départ après clairance, vue simplifiée, prochain virage, distances et avertissement si le tracé est indicatif." dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.5.exe dist/latest.yml

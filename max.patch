@@ -1,36 +1,36 @@
 diff --git a/package-lock.json b/package-lock.json
-index 6017264..86532b8 100644
+index 6017264..2cfe58d 100644
 --- a/package-lock.json
 +++ b/package-lock.json
 @@ -1,12 +1,12 @@
  {
    "name": "air-france-virtuel-tracker",
 -  "version": "1.1.1-test.2",
-+  "version": "1.1.1-test.4",
++  "version": "1.1.1-test.5",
    "lockfileVersion": 3,
    "requires": true,
    "packages": {
      "": {
        "name": "air-france-virtuel-tracker",
 -      "version": "1.1.1-test.2",
-+      "version": "1.1.1-test.4",
++      "version": "1.1.1-test.5",
        "license": "UNLICENSED",
        "dependencies": {
          "@supabase/supabase-js": "^2.119.2",
 diff --git a/package.json b/package.json
-index 0687e98..21cb6f7 100644
+index 0687e98..a896e3d 100644
 --- a/package.json
 +++ b/package.json
 @@ -1,6 +1,6 @@
  {
    "name": "air-france-virtuel-tracker",
 -  "version": "1.1.1-test.2",
-+  "version": "1.1.1-test.4",
++  "version": "1.1.1-test.5",
    "description": "Tracker de vol (ACARS) Air France Virtuel pour Microsoft Flight Simulator",
    "main": "src/main.js",
    "scripts": {
 diff --git a/renderer/app.js b/renderer/app.js
-index 472cbc2..2178a4e 100644
+index 472cbc2..522f472 100644
 --- a/renderer/app.js
 +++ b/renderer/app.js
 @@ -395,7 +395,7 @@ function adviceFor(p) {
@@ -90,6 +90,252 @@ index 472cbc2..2178a4e 100644
        li('TOD', S.lastTod && S.lastTod.passed && S.phase != null && S.phase < 5 ? 'passé' : S.lastTod && S.lastTod.distNm != null && S.phase != null && S.phase < 5 ? fmt(S.lastTod.distNm) + ' NM' + (S.lastTod.minutes != null ? ' · ' + Math.round(S.lastTod.minutes) + ' min' : '') : '') +
        li('Carburant à bord', T.fuelKg != null ? t(T.fuelKg) + (fuelGap != null ? ' (' + (fuelGap >= 0 ? '+' : '−') + fmt(Math.abs(fuelGap) / 1000, 1) + ' t / plan)' : '') : '') + '</div>';
      if (fuelGap != null && fuelGap < -1000 && /sans difficulté/.test(tips[0])) tips.shift();
+@@ -3144,24 +3140,40 @@ function taxiInfo(side) {
+   const ap = p && (side === 'arr' ? p.destination : p.origin); if (!ap || !ap.icao) return null;
+   const atc = S.taxi.atc && S.taxi.atc.kind === side ? S.taxi.atc : null;
+   const rwy = side === 'arr' ? '' : (atc && atc.rwy) || (S.pistes && S.pistes.dep && S.pistes.dep.rwy) || p.origin.rwy || '';
+-  const T = (S.flight && S.lastT) || S.posT || S.lastT;
++  const T = taxiLiveTelemetry();
+   const t = T && T.lat != null ? { lat: T.lat, lon: T.lon } : null;
+   return { side, atc, ap: { icao: ap.icao, lat: ap.lat, lon: ap.lon }, rwy, pos: t };
+ }
++let taxiRequest = 0;
+ async function loadTaxi(o) {
++  const request = ++taxiRequest;
+   if (o && o.side) { S.taxi.side = o.side; S.taxi.park = o.park || ''; S.taxi.atc = o.atc || null; }
+   const i = taxiInfo();
+-  $('taxiTitle').textContent = (S.taxi.side === 'arr' ? 'Carte de roulage · arrivée' : 'Carte de roulage') + (S.taxi.atc ? ' · contrôle BeyondATC' : '');
++  $('taxiTitle').textContent = S.taxi.side === 'arr' ? 'Roulage à l’arrivée' : 'Roulage au départ';
+   if (!i) { const m = 'Charge d’abord ton plan SimBrief : je trouverai ' + (S.taxi.side === 'arr' ? 'ton aéroport d’arrivée.' : 'ta piste de départ.'); $('taxiSay').textContent = m; $('taxiMap').innerHTML = ''; return { ok: false, error: m }; }
+   $('taxiSub').textContent = i.ap.icao + (i.rwy ? ' · piste ' + i.rwy : S.taxi.park ? ' · parking ' + S.taxi.park : '');
+   $('taxiSay').textContent = 'Je regarde le plan de ' + i.ap.icao + '…';
++  $('taxiGuide').hidden = true;
+   const d = await afv.getRoulage(i.ap, i.rwy, i.pos, i.side === 'arr' ? { to: 'park', park: S.taxi.park, atc: i.atc } : i.atc ? { atc: i.atc } : null);
++  if (request !== taxiRequest) return null;
+   S.taxi.data = d; S.taxi.vb = null;
+   $('taxiSay').textContent = d.ok ? d.say : d.error;
+   if (d.ok && d.park) $('taxiSub').textContent = i.ap.icao + ' · ' + (d.park.gate ? 'porte ' : 'parking ') + d.park.ref;
+   renderTaxi();
+   return d;
+ }
++function taxiLiveTelemetry() { return S.posT || S.lastT; }
++function taxiLivePosition(d) {
++  const t = taxiLiveTelemetry();
++  return t && Number.isFinite(t.lat) && Number.isFinite(t.lon) && t.onGround && taxiDist(t, d.center) < 8000 ? t : null;
++}
++function showTaxiGuide(packet) {
++  const d = S.taxi.data;
++  if (!d || packet?.id !== d.guide?.id) return;
++  d.guide = packet;
++  if (!$('taxiModal').hidden) renderTaxi();
++}
++afv.on('taxi:guide', showTaxiGuide);
+ // Projection de la carte de roulage (mètres autour du centre de l'aéroport)
+ function taxiProj(d) {
+   const lat0 = d.center.lat, lon0 = d.center.lon, kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
+@@ -3173,8 +3185,11 @@ function taxiFit(d, ratio) {
+   {
+     // cadrage : le chemin (avec de la marge), sinon tout l'aéroport
+     const pts = r ? r.path.map((p) => P(p.lat, p.lon)).concat(d.thr ? [P(d.thr.lat, d.thr.lon)] : [], d.park ? [P(d.park.lat, d.park.lon)] : []) : d.ways.flatMap((w) => w.g.map((g) => P(g[0], g[1])));
+-    const xs = pts.map((p) => +p[0]), ys = pts.map((p) => +p[1]);
+-    let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
++    if (!pts.length) return [-150, -150 * ratio, 300, 300 * ratio];
++    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
++    for (const [x,y] of pts) {
++      x0 = Math.min(x0,x); x1 = Math.max(x1,x); y0 = Math.min(y0,y); y1 = Math.max(y1,y);
++    }
+     const pad = Math.max(150, (x1 - x0) * 0.12, (y1 - y0) * 0.12);
+     x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+     let w = x1 - x0, h = y1 - y0;
+@@ -3184,85 +3199,99 @@ function taxiFit(d, ratio) {
+ }
+ function renderTaxi() {
+   const d = S.taxi.data, svg = $('taxiMap');
+-  if (!d || !d.ok) { svg.innerHTML = ''; return; }
++  if (!d || !d.ok) { svg.innerHTML = ''; $('taxiGuide').hidden = true; return; }
++  const g = d.guide?.info;
++  $('taxiGuide').hidden = !g;
++  if (g) $('taxiGuide').textContent = [g.current ? 'Sur ' + g.current : '', g.text,
++    g.dist > 0 ? 'Dans ' + g.dist + ' m' : '', g.detail || ''].filter(Boolean).join(' · ');
+   if (!S.taxi.vb) S.taxi.vb = taxiFit(d, (svg.clientHeight || 600) / (svg.clientWidth || 1000));
+   svg.setAttribute('viewBox', S.taxi.vb.join(' '));
+   svg.innerHTML = taxiMarkup(d, S.taxi.vb, svg.clientWidth || 1000);
+ }
+ // Dessin de la carte (même dessin dans le tracker et dans la fenêtre de Max par-dessus le simulateur)
+ function taxiMarkup(d, vb, widthPx, opts) {
+-  const routeOnly = !!(opts && opts.routeOnly); // carte du copilote : seulement les noms du chemin et des pistes (lisible en petit)
++  const compact = !!opts?.compact;
+   const P = taxiProj(d), r = d.route;
++  const exact = !!r && !r.approx && !r.missing?.length;
++  const routeColor = exact ? '#B50F32' : '#9A580B';
+   const [vx, vy, vw, vh] = vb;
+   const px = vw / (widthPx || 1000); // mètres par pixel écran
+   const line = (g) => g.map((q, i) => (i ? 'L' : 'M') + P(q[0], q[1]).join(' ')).join('');
+-  let h = '<rect x="' + vx + '" y="' + vy + '" width="' + vw + '" height="' + vh + '" fill="#EEF2F8"/>';
++  let h = '<rect x="' + vx + '" y="' + vy + '" width="' + vw + '" height="' + vh + '" fill="#EDF2F6"/>';
+   for (const w of d.ways.filter((x) => x.k === 'rwy')) h += '<path d="' + line(w.g) + '" stroke="#3B4660" stroke-width="45" fill="none" stroke-linecap="butt"/><path d="' + line(w.g) + '" stroke="#fff" stroke-width="' + Math.max(1, px * 1.2) + '" stroke-dasharray="' + (30) + ' ' + (25) + '" fill="none"/>';
+   for (const w of d.ways.filter((x) => x.k !== 'rwy')) h += '<path d="' + line(w.g) + '" stroke="' + (w.k === 'lane' ? '#D9DFEA' : '#C9D2E3') + '" stroke-width="' + (w.k === 'lane' ? 10 : 18) + '" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+   if (r) {
+     const rp = r.path.map((q) => P(q.lat, q.lon).join(' '));
+     h += '<polyline points="' + rp.join(' ') + '" stroke="#fff" stroke-width="' + Math.max(14, px * 9) + '" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+-    h += '<polyline points="' + rp.join(' ') + '" stroke="#C8102E" stroke-width="' + Math.max(8, px * 5) + '" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+-    // flèches blanches tous les ~90 m : le sens du chemin
++    h += '<polyline points="' + rp.join(' ') + '" stroke="' + routeColor + '" stroke-width="' + Math.max(8, px * 5) +
++      '" fill="none" stroke-linecap="round" stroke-linejoin="round"' + (exact ? '' : ' stroke-dasharray="' + 16 * px + ' ' + 9 * px + '"') + '/>';
++    // Les flèches indiquent le sens du chemin.
+     const q = r.path.map((p) => P(p.lat, p.lon).map(Number)), aw = Math.max(5, px * 3.2);
+-    let acc = 45;
++    const step = Math.max(75, px * 22);
++    let acc = step / 2;
+     for (let i = 1; i < q.length; i++) {
+       const dx = q[i][0] - q[i - 1][0], dy = q[i][1] - q[i - 1][1], L = Math.hypot(dx, dy); if (!L) continue;
+       const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+-      for (let d = acc; d < L; d += 90) {
++      for (let d = acc; exact && d < L; d += step) {
+         const x = q[i - 1][0] + dx * d / L, y = q[i - 1][1] + dy * d / L, tr = 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + ang.toFixed(0) + ')';
+         h += '<path class="lb" data-t="' + tr + '" transform="' + tr + '" d="M' + (-aw) + ' ' + (-aw) + ' L' + aw + ' 0 L' + (-aw) + ' ' + aw + '" fill="none" stroke="#fff" stroke-width="' + (aw * 0.45) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+       }
+-      acc = ((acc - L) % 90 + 90) % 90;
++      acc = ((acc - L) % step + step) % step;
+     }
+   }
+-  // noms des taxiways (une fois par nom visible) et des pistes
+-  const fs = Math.max(9, px * 12), seen = new Set();
+-  const onRoute = new Set(r ? r.legs.join(', ').split(/, | à /) : []);
+-  for (const w of d.ways.slice().sort((a, b) => (onRoute.has(b.ref) - onRoute.has(a.ref)))) {
+-    if (!w.ref || seen.has(w.ref) || w.g.length < 2) continue;
+-    if (routeOnly && w.k !== 'rwy' && !onRoute.has(w.ref)) continue;
+-    const m = w.g[Math.floor(w.g.length / 2)], [x, y] = P(m[0], m[1]).map(Number);
+-    if (x < vx || x > vx + vw || y < vy || y > vy + vh) continue;
+-    seen.add(w.ref);
+-    const hot = onRoute.has(w.ref), rw = w.k === 'rwy';
+-    const label = rw ? w.ref : w.ref;
+-    const bw = (label.length * 0.62 + 0.8) * fs * (rw ? 1.1 : 1);
+-    h += '<g class="lb" data-t="translate(' + x + ' ' + y + ')" transform="translate(' + x + ' ' + y + ')"><rect x="' + (-bw / 2) + '" y="' + (-fs * 0.75) + '" width="' + bw + '" height="' + (fs * 1.5) + '" rx="' + (fs * 0.3) + '" fill="' + (rw ? '#3B4660' : hot ? '#C8102E' : '#FFD45C') + '" stroke="#0A1E4A" stroke-width="' + (px * 0.8) + '"/>' +
+-      '<text text-anchor="middle" y="' + (fs * 0.38) + '" font-size="' + (fs * (rw ? 1.05 : 1)) + '" font-weight="800" fill="' + (rw || hot ? '#fff' : '#111') + '">' + esc(label) + '</text></g>';
++  // Un seul libellé par voie sur le tracé. En vue compacte, les autres voies restent en arrière-plan.
++  const fs = px * 12, seen = new Set(), labels = [];
++  const live = taxiLivePosition(d);
++  const own = live ? P(live.lat, live.lon).map(Number) : null;
++  if (own) labels.push([own[0] - 25 * px, own[1] - 25 * px, own[0] + 25 * px, own[1] + 25 * px]);
++  function taxiLabel(text, x, y, kind) {
++    const bw = (text.length * 0.62 + 1.15) * fs, bh = fs * 1.55;
++    const rect = [x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2];
++    if (rect[0] < vx || rect[1] < vy || rect[2] > vx + vw || rect[3] > vy + vh) return false;
++    if (!compact && labels.some(b => rect[0] < b[2] + px * 4 && rect[2] > b[0] - px * 4 && rect[1] < b[3] + px * 4 && rect[3] > b[1] - px * 4)) return false;
++    labels.push(rect);
++    const color = kind === 'route' ? routeColor : '#253E59';
++    const tr = 'translate(' + x + ' ' + y + ')';
++    h += '<g class="lb taxi-tag" data-kind="' + kind + '" data-t="' + tr + '" transform="' + tr + '"><rect x="' + -bw / 2 +
++      '" y="' + -bh / 2 + '" width="' + bw + '" height="' + bh + '" rx="' + fs * 0.3 + '" fill="' + color +
++      '"/><text y="' + fs * 0.35 + '" text-anchor="middle" font-size="' + fs + '" font-weight="700" fill="#fff">' + esc(text) + '</text></g>';
++    return true;
++  }
++  if (r?.end) {
++    const [x,y] = P(r.end.lat,r.end.lon).map(Number);
++    const name = d.toPark ? (d.park?.ref || d.atc?.stand || 'Parking') :
++      (d.atc?.holding || (r.holding === 'point d’arrêt' ? '' : r.holding) || 'Arrêt') + ' · ' + (d.rwy || 'piste');
++    taxiLabel(name, x, y - fs * 1.6, 'target');
+   }
+-  if (d.park) { const [x, y] = P(d.park.lat, d.park.lon); h += '<g class="lb" data-t="translate(' + x + ' ' + y + ')" transform="translate(' + x + ' ' + y + ')"><circle r="' + (fs * 0.9) + '" fill="#0A1E4A" stroke="#fff" stroke-width="' + (px * 2) + '"/><text y="' + (-fs * 1.4) + '" text-anchor="middle" font-size="' + (fs * 1.25) + '" font-weight="800" fill="#0A1E4A" stroke="#fff" stroke-width="' + (px * 3) + '" paint-order="stroke">' + esc((d.park.gate ? 'Porte ' : 'Parking ') + d.park.ref) + '</text></g>'; }
+-  if (d.thr) { const [x, y] = P(d.thr.lat, d.thr.lon); h += '<g class="lb" data-t="translate(' + x + ' ' + y + ')" transform="translate(' + x + ' ' + y + ')"><circle r="' + (fs * 0.9) + '" fill="#C8102E" stroke="#fff" stroke-width="' + (px * 2) + '"/><text y="' + (-fs * 1.4) + '" text-anchor="middle" font-size="' + (fs * 1.25) + '" font-weight="800" fill="#C8102E" paint-order="stroke" stroke="#fff" stroke-width="' + (px * 3) + '">Piste ' + esc(d.rwy) + '</text></g>'; }
+-  // points de passage : là où le chemin change de taxiway (numérotés, avec le nom du taxiway suivant)
+-  if (r && r.names && r.path.length > 1) {
+-    const wps = []; let cur = null;
++  if (r?.names) {
++    let runStart = 0;
+     for (let i = 0; i < r.names.length; i++) {
+-      const n = r.names[i]; if (!n || n === cur) continue;
+-      let m = 0; for (let j = i; j < r.names.length && (r.names[j] === n || !r.names[j]); j++) m += taxiDist(r.path[j], r.path[j + 1]);
+-      if (m < 60 && !/^piste/.test(n)) continue; // petits raccords : pas annoncés
+-      cur = n;
+-      const prev = wps[wps.length - 1];
+-      if (prev && taxiDist(prev.p, r.path[i]) < 70) { prev.n += ' → ' + n; continue; } // points trop proches : une seule étiquette
+-      wps.push({ p: r.path[i], n });
++      const name = r.names[i];
++      if (r.names[i + 1] === name) continue;
++      if (name && exact) {
++        const a = r.path[runStart], b = r.path[i + 1], m = r.path[Math.floor((runStart + i + 1) / 2)];
++        const [x,y] = P(m.lat,m.lon).map(Number);
++        const text = name.replace(/^piste /, 'RWY ');
++        if (!seen.has(text) && taxiDist(a,b) >= 20 && taxiLabel(text, x, y - fs * 1.15, 'route')) seen.add(text);
++      }
++      runStart = i + 1;
+     }
+-    wps.forEach((w, k) => {
+-      const [x, y] = P(w.p.lat, w.p.lon).map(Number), lab = (k + 1) + ' · ' + w.n.replace(/piste /g, 'RWY '), bw = (lab.length * 0.6 + 1) * fs;
+-      const left = k % 2 === 1; // une étiquette sur deux à gauche : moins de chevauchements
+-      h += '<g class="lb" data-t="translate(' + x + ' ' + y + ')" transform="translate(' + x + ' ' + y + ')"><circle r="' + (fs * 0.55) + '" fill="#fff" stroke="#C8102E" stroke-width="' + (px * 2.5) + '"/>' +
+-        '<g transform="translate(' + (left ? -fs * 0.9 - bw : fs * 0.9) + ' ' + (-fs * 1.1) + ')"><rect width="' + bw + '" height="' + (fs * 1.4) + '" rx="' + (fs * 0.3) + '" fill="#0A1E4A" stroke="#fff" stroke-width="' + px + '"/>' +
+-        '<text x="' + (bw / 2) + '" y="' + (fs * 1.02) + '" text-anchor="middle" font-size="' + fs + '" font-weight="800" fill="#fff">' + esc(lab) + '</text></g></g>';
+-    });
++  }
++  for (const w of d.ways) {
++    if (w.k !== 'rwy' || !w.ref || seen.has(w.ref) || w.g.length < 2) continue;
++    const m = w.g[Math.floor((w.g.length - 1) / 2)], [x,y] = P(m[0],m[1]).map(Number);
++    if (taxiLabel(w.ref, x, y, 'runway')) seen.add(w.ref);
+   }
+   if (r) {
+     const [ex, ey] = P(r.end.lat, r.end.lon); h += '<rect x="' + (+ex - fs * 0.6) + '" y="' + (+ey - fs * 0.6) + '" width="' + (fs * 1.2) + '" height="' + (fs * 1.2) + '" fill="#E0A800" stroke="#0A1E4A" stroke-width="' + (px) + '" transform="rotate(45 ' + ex + ' ' + ey + ')"/>';
+   }
+-  // l'avion : sa position en direct s'il est sur l'aéroport, sinon le début du chemin
+-  const live = S.lastT && S.lastT.lat != null && Math.abs(S.lastT.lat - d.center.lat) < 0.06 && Math.abs(S.lastT.lon - d.center.lon) < 0.09;
+-  const at = live ? { lat: S.lastT.lat, lon: S.lastT.lon } : r ? r.path[0] : null;
+-  if (at) {
+-    const [sx, sy] = P(at.lat, at.lon), hdg = S.lastT && S.lastT.hdg != null ? S.lastT.hdg : 0;
+-    const tr = 'translate(' + sx + ' ' + sy + ')';
+-    h += '<g class="lb" data-t="' + tr + '" transform="' + tr + '"><g transform="rotate(' + hdg + ') scale(' + (fs * 0.35) + ')"><path d="' + PLANE + '" fill="#0A1E4A" stroke="#fff" stroke-width=".7"/></g></g>';
++  // La position du pilote provient de la télémétrie, y compris avant le suivi du vol.
++  if (own) {
++    const [x,y] = own, tr = 'translate(' + x + ' ' + y + ')';
++    const hdg = Number.isFinite(live.hdg) ? live.hdg : 0;
++    h += '<g class="lb taxi-own" data-t="' + tr + '" transform="' + tr + '"><circle r="' + (px * 16) +
++      '" fill="#102640" stroke="#fff" stroke-width="' + (px * 2) + '"/><path transform="rotate(' + hdg +
++      ') scale(' + px + ')" d="M0 -12 8 8 0 4 -8 8Z" fill="#FFD360"/></g>';
+   }
+   return h;
+ }
+@@ -3276,7 +3305,8 @@ async function showTaxiMap(o) {
+   }
+   if (!S.maxWin) { try { await afv.showMain(); } catch (e) { /* déjà devant */ } return openTaxi(o); }
+   const d = await loadTaxi(o); // calcul (la grande carte du tracker est prête aussi, sans s'ouvrir)
+-  S.taxiMax = d && d.ok ? { key: Date.now(), side: S.taxi.side, vb: taxiFit(d, TAXI_MAX_RATIO) } : null;
++  if (!d) return null;
++  S.taxiMax = d.ok ? { key: Date.now(), side: S.taxi.side, vb: taxiFit(d, TAXI_MAX_RATIO) } : null;
+   pushMax();
+   return d;
+ }
+@@ -3284,11 +3314,17 @@ function taxiForMax() {
+   const d = S.taxi.data, m = S.taxiMax;
+   if (!m || !d || !d.ok) return null;
+   // position de l'avion sur la carte (bouton « Suivre mon avion »)
+-  const live = S.lastT && S.lastT.lat != null && Math.abs(S.lastT.lat - d.center.lat) < 0.06 && Math.abs(S.lastT.lon - d.center.lon) < 0.09;
+-  const me = live ? taxiProj(d)(S.lastT.lat, S.lastT.lon).map(Number) : null;
+-  return { key: m.key, title: $('taxiTitle').textContent, sub: $('taxiSub').textContent, vb: m.vb, legs: (d.route && d.route.legs) || [], say: d.say || '', me,
++  const live = taxiLivePosition(d);
++  const me = live ? taxiProj(d)(live.lat, live.lon).map(Number) : null;
++  const unreliable = !!d.atc && (!d.route || !!d.route.approx || !!d.route.missing?.length);
++  const positionKey = live ? [live.lat.toFixed(5), live.lon.toFixed(5), Math.round(live.hdg || 0)].join('/') : '';
++  if (m.positionKey !== positionKey) { m.positionKey = positionKey; m.svg = null; }
++  m.svg ||= taxiMarkup(d, [m.vb[0] - m.vb[2], m.vb[1] - m.vb[3], m.vb[2] * 3, m.vb[3] * 3], TAXI_MAX_W * 3, { compact: true });
++  return { key: m.key, title: $('taxiTitle').textContent, sub: $('taxiSub').textContent, vb: m.vb,
++    legs: d.atc?.via?.length ? d.atc.via : d.route?.legs || [], say: d.say || '', me, guide: d.guide, unreliable,
++    preview: !d.atc, source: d.atc?.from === 'atc-lat' ? 'ATC LAT' : d.atc ? 'BeyondATC' : '',
+     lw: m.vb[2] / TAXI_MAX_W, // mètres par pixel prévus pour les étiquettes (la fenêtre les garde à taille constante)
+-    svg: taxiMarkup(d, [m.vb[0] - m.vb[2], m.vb[1] - m.vb[3], m.vb[2] * 3, m.vb[3] * 3], TAXI_MAX_W * 3) }; // tous les noms de taxiways
++    svg: m.svg };
+ }
+ // pendant le roulage : l'avion avance sur la carte de Max ; elle se ferme au décollage ou une fois au parking
+ setInterval(() => {
+@@ -3300,7 +3336,7 @@ setInterval(() => {
+   if (!S.flight && Date.now() - m.key > 20 * 60000) done = true;
+   if (done) { S.taxiMax = null; pushMax(); return; }
+   if (S.maxWin) pushMax();
+-}, 2000);
++}, 1000);
+ function taxiDist(a, b) { const k = Math.PI / 180, x = (b.lon - a.lon) * Math.cos((a.lat + b.lat) / 2 * k), y = b.lat - a.lat; return Math.sqrt(x * x + y * y) * 111195; }
+ async function openTaxi(o) { $('taxiModal').hidden = false; return loadTaxi(o && o.side ? o : { side: 'dep' }); }
+ $('btnTaxi').addEventListener('click', () => openTaxi({ side: 'dep' }));
 diff --git a/renderer/askmax.js b/renderer/askmax.js
 index 0f3e4f8..529b10b 100644
 --- a/renderer/askmax.js
@@ -112,6 +358,235 @@ index 0f3e4f8..529b10b 100644
      { id: 'transition', k: /\btransition\b/, a: (c) => !c.plan ? 'Pas de plan SimBrief.' : [c.plan.transAlt ? 'altitude de transition au départ ' + fmt(c.plan.transAlt) + ' pieds' : '', c.plan.transLevel ? 'niveau de transition à l’arrivée ' + fl(c.plan.transLevel) : ''].filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase()) + '.' || 'Pas d’info de transition dans le plan.' },
      { id: 'tod', k: /\b(tod|t o d|top of descent|top de descente|debut de (la )?descente|descen(d|te)|on descend quand)/, a: (c) => {
        if (c.phase != null && c.phase >= 5) return 'Le TOD est passé, on est en descente.';
+diff --git a/renderer/index.html b/renderer/index.html
+index 8ec6e63..5ecceb4 100644
+--- a/renderer/index.html
++++ b/renderer/index.html
+@@ -493,6 +493,7 @@
+ <div class="modal" id="taxiModal" hidden>
+   <div class="modal-box taxi-box" role="dialog" aria-labelledby="taxiTitle">
+     <div class="row between"><div><div class="max-name" id="taxiTitle">Carte de roulage</div><div class="muted small" id="taxiSub"></div></div><button class="btn small ghost" id="btnTaxiClose">Fermer</button></div>
++    <div class="taxi-say" id="taxiGuide" hidden></div>
+     <div class="taxi-say" id="taxiSay">Chargement du plan de l’aéroport…</div>
+     <div class="taxi-map-wrap"><svg id="taxiMap" viewBox="0 0 1000 600" role="img" aria-label="Plan de l’aéroport avec le chemin de roulage"></svg></div>
+     <div class="row between wrap" style="margin-top:8px"><div class="taxi-legend"><span><i style="background:#C8102E"></i>Ton chemin</span><span><i style="background:#3B4660"></i>Pistes</span><span><i style="background:#C9D2E3"></i>Taxiways</span><span><i style="background:#E0A800"></i>Point d’arrêt</span></div>
+diff --git a/renderer/style.css b/renderer/style.css
+index 282e93d..1b770a2 100644
+--- a/renderer/style.css
++++ b/renderer/style.css
+@@ -523,3 +523,5 @@ h3.caps{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:upperc
+ .shared-tg{background:#E6EEFF!important;color:#1F3E9C!important;font-size:11px;vertical-align:middle}
+ .liv-del{color:#B00020!important;border-color:#E8B4BC!important}.liv-del:hover{background:#FDECEE!important}
+ .liv-gone{display:inline-block;margin:2px 10px 2px 0;padding:3px 10px;border-radius:999px;background:#F1F3F7}
++
++#taxiGuide { background: #152C46; color: #fff; font-weight: 700; border-radius: 7px; padding: 9px 12px; }
+diff --git a/renderer/taxi.html b/renderer/taxi.html
+index 7629b4f..b02a838 100644
+--- a/renderer/taxi.html
++++ b/renderer/taxi.html
+@@ -5,44 +5,55 @@
+ <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+ <title>Carte de roulage</title>
+ <style>
+-:root{--navy:#0A1E4A;--navy2:#1A3A7C;--red:#C8102E;--ink:#14213D;--muted:#5B667D;--line:#DDE2EC;--bg:#F2F4F8}
++:root{--ink:#152A42;--navy:#152C46;--muted:#52647A;--line:#CBD6E1;--route:#B50F32;--paper:#F6F8FB}
+ *{box-sizing:border-box}
+ [hidden]{display:none!important}
+-html,body{margin:0;height:100%;background:#fff;font-family:'Segoe UI',system-ui,sans-serif;color:var(--ink);overflow:hidden;user-select:none}
+-.tmap{position:absolute;left:0;top:0;bottom:0;right:0;background:#fff;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;padding:6px;display:flex;flex-direction:column;min-height:0;box-shadow:0 10px 30px rgba(10,30,74,.35)}
+-.tmap .tt{display:flex;align-items:center;gap:6px;padding:0 2px 5px}
+-.tmap .tt div{flex:1;min-width:0}.tmap .tt b{display:block;font-size:12.5px;color:var(--navy)}.tmap .tt span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+-.tmap .tt button{flex:none;height:26px;min-width:26px;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--navy);cursor:pointer;font:inherit;font-size:11px;font-weight:700;padding:0 7px;display:flex;align-items:center;justify-content:center}
+-.tmap .tt button:hover{background:#E6ECF8}
+-.tmap .tt button[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+-.tmap .legs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:2px 2px 6px}
+-.tmap .legs b{background:#C8102E;color:#fff;border-radius:6px;padding:3px 9px;font-size:15px;font-weight:800}
+-.tmap .legs i{color:#5B667D;font-style:normal;font-weight:700}
+-.tmap .tsay{font-size:12px;color:#14213D;line-height:1.35;padding:0 2px 6px}
+-.tmap svg{width:100%;flex:1;min-height:180px;background:#EEF2F8;border-radius:7px;cursor:grab;touch-action:none}
+-.tmap svg:active{cursor:grabbing}
+-.tmap .lg{display:flex;flex-wrap:wrap;gap:8px;font-size:10.5px;color:var(--muted);padding:5px 2px 0}.tmap .lg i{display:inline-block;width:10px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
+-/* fenêtre à part : on la déplace par sa barre de titre, on l'agrandit par ses bords */
+-.tmap{border-radius:0;box-shadow:none;border:1px solid var(--line);border-left:4px solid var(--red)}
+-.tmap .tt{-webkit-app-region:drag;cursor:grab}
+-.tmap .tt button,.tmap .tt input{-webkit-app-region:no-drag}
+-.tmap .tt input{width:60px;accent-color:#C8102E}
+-/* prochaine consigne, comme un GPS */
+-.next{display:flex;align-items:center;gap:10px;background:#0A1E4A;color:#fff;border-radius:9px;padding:7px 10px;margin:0 2px 6px}
+-.next .arw{flex:none;width:44px;height:44px;border-radius:8px;background:#C8102E;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;line-height:1}
+-.next b{display:block;font-size:16px;line-height:1.2}
+-.next span{display:block;font-size:13px;color:#FFD45C;font-weight:700}
+-.next i{display:block;font-size:11.5px;opacity:.8;font-style:normal}
++html,body{margin:0;height:100%;background:var(--paper);font-family:'Segoe UI',system-ui,sans-serif;color:var(--ink);overflow:hidden;user-select:none}
++.tmap{height:100%;display:flex;flex-direction:column;gap:6px;padding:8px;min-height:0;border:1px solid var(--line)}
++.tt{display:flex;align-items:center;gap:8px;-webkit-app-region:drag;cursor:grab}
++.tt div{flex:1;min-width:0}.tt b{display:block;font-size:13px}.tt span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++button{color:var(--ink);background:white;border:1px solid var(--line);border-radius:6px;font:700 11px 'Segoe UI',sans-serif;min-height:27px;padding:0 7px;cursor:pointer}
++button:hover{background:#E4ECF6}
++button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
++.tt button,.tt input{-webkit-app-region:no-drag}
++.tt input{width:46px;accent-color:var(--route)}
++.next{display:flex;align-items:center;gap:9px;min-height:56px;background:var(--navy);color:#fff;border-radius:8px;padding:7px 9px}
++.next[data-status="warning"]{background:#634518}
++.next .arw{flex:none;width:36px;height:36px;border-radius:7px;background:#E8EEF6;color:var(--navy);display:grid;place-items:center;font-size:24px;font-weight:800;line-height:1}
++.next b{display:block;font-size:15px;line-height:1.15}
++.next .meta{display:block;font-size:11px;color:#E5ECF5;line-height:1.35;margin-top:3px}
++.next .dist{color:#FFDA78;font-weight:700}
++.tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
++.tools #tmTr{margin-left:auto}
++.legs{display:flex;align-items:center;gap:5px;flex:1;min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:thin;padding:1px}
++.legs b{color:#273C57;background:#E7EEF6;border:1px solid #D4DFEA;border-radius:4px;padding:2px 6px;font-size:11px}
++.legs b.active{background:var(--route);border-color:var(--route);color:#fff}
++.legs i{color:var(--muted);font:700 10px 'Segoe UI',sans-serif}
++.map{position:relative;display:flex;flex:1;min-height:85px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#EDF2F6}
++.map svg{width:100%;height:100%;position:absolute;inset:0;cursor:grab;touch-action:none}
++.map svg:active{cursor:grabbing}
++.map .north{position:absolute;top:6px;right:7px;pointer-events:none;color:#203852;background:#FFFFFFD9;border:1px solid var(--line);border-radius:5px;text-align:center;padding:1px 5px;font:700 11px 'Segoe UI',sans-serif}
++.lg{display:flex;align-items:center;gap:10px;font-size:10px;color:var(--muted);line-height:1.2}
++.lg i{display:inline-block;width:11px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
++.lg .source{margin-left:auto;white-space:nowrap}
+ </style>
+ </head>
+ <body>
+ <div class="tmap" id="tmap">
+-  <div class="tt"><div><b id="tmT">Carte de roulage</b><span id="tmS"></span></div><input type="range" id="tmOp" min="40" max="100" value="100" title="Transparence" aria-label="Transparence de la carte"><button type="button" id="tmFollow" title="Suivre mon avion : la carte reste centrée sur lui" aria-pressed="true">Suivre</button><button type="button" id="tmTr" title="Ouvrir la grande carte dans le tracker">Tracker</button><button type="button" id="tmX" title="Fermer la carte" aria-label="Fermer la carte">✕</button></div>
+-  <div class="next" id="tmNext" hidden><span class="arw" id="tmArw">↑</span><div><b id="tmNextT"></b><span id="tmNextD"></span><i id="tmThen"></i></div></div>
+-  <div class="legs" id="tmLegs" aria-label="Ton chemin"></div>
+-  <div class="tsay" id="tmSay"></div>
+-  <svg id="tmSvg" viewBox="0 0 1000 780" role="img" aria-label="Carte de roulage avec ton chemin"></svg>
+-  <div class="lg"><span><i style="background:#C8102E"></i>Ton chemin</span><span><i style="background:#3B4660"></i>Pistes</span><span><i style="background:#C9D2E3"></i>Taxiways</span><span><i style="background:#fff;border:2px solid #C8102E;width:8px;height:8px;border-radius:50%"></i>Points de passage</span><span>Molette : zoom · glisser : déplacer</span></div>
++  <div class="tt">
++    <div><b id="tmT">Carte de roulage</b><span id="tmS"></span></div>
++    <input type="range" id="tmOp" min="40" max="100" value="100" title="Transparence" aria-label="Transparence de la carte">
++    <button type="button" id="tmX" title="Fermer la carte" aria-label="Fermer la carte">✕</button>
++  </div>
++  <div class="next" id="tmNext"><span class="arw" id="tmArw" aria-hidden="true">↑</span><div><b id="tmNextT">En attente du chemin</b><span class="meta"><span class="dist" id="tmNextD"></span><span id="tmThen"></span></span></div></div>
++  <div class="tools">
++    <button type="button" id="tmFollow" title="Recentrer la carte sur mon avion" aria-pressed="true">Recentrer</button>
++    <button type="button" id="tmOverview" title="Afficher le chemin entier">Tout le trajet</button>
++    <button type="button" id="tmTr" title="Ouvrir la grande carte dans le Tracker">Tracker</button>
++  </div>
++  <div class="legs" id="tmLegs" aria-label="Voies dans l’ordre"></div>
++  <div class="map"><svg id="tmSvg" viewBox="0 0 1000 780" role="img" aria-label="Carte de roulage avec ton chemin"></svg><span class="north" aria-label="Nord">↑ N</span></div>
++  <div class="lg"><span><i id="tmPathKey" style="background:#B50F32"></i><span id="tmPathName">Trajet</span></span><span><i style="background:#3B4660"></i>Pistes</span><span class="source" id="tmSource"></span></div>
+ </div>
+ <script src="taxi.js"></script>
+ </body>
+diff --git a/renderer/taxi.js b/renderer/taxi.js
+index 1fb7472..77e8c5c 100644
+--- a/renderer/taxi.js
++++ b/renderer/taxi.js
+@@ -9,7 +9,7 @@ let tm = null, tmFollow = true; // suit l'avion dès l'ouverture
+ // « Suivre mon avion » : la carte reste centrée sur l'avion, jusqu'à ce qu'on la déplace à la main
+ function followMe(first) {
+   if (!tm || !tm.me) return;
+-  const v = tm.vb, w = first ? Math.min(v[2], 700) : v[2], h = w * (v[3] / v[2]); // garde le zoom choisi à la molette
++  const v = tm.vb, w = first ? Math.min(v[2], 540) : v[2], h = w * (v[3] / v[2]); // garde le zoom choisi à la molette
+   tm.vb = [tm.me[0] - w / 2, tm.me[1] - h / 2, w, h];
+ }
+ function setFollow(on) {
+@@ -29,31 +29,70 @@ function sizeLabels() {
+   const svg = $('tmSvg'); if (!tm || !tm.lw || !svg.clientWidth) return;
+   const k = (tm.vb[2] / svg.clientWidth) / tm.lw;
+   for (const g of svg.querySelectorAll('.lb')) g.setAttribute('transform', g.getAttribute('data-t') + ' scale(' + k.toFixed(3) + ')');
++  const bounds = svg.getBoundingClientRect();
++  const used = Array.from(svg.querySelectorAll('.taxi-own'), el => el.getBoundingClientRect());
++  for (const node of svg.querySelectorAll('.taxi-tag')) {
++    node.style.visibility = '';
++    const b = node.getBoundingClientRect();
++    const fits = b.left >= bounds.left + 5 && b.top >= bounds.top + 5 && b.right <= bounds.right - 5 && b.bottom <= bounds.bottom - 5;
++    const free = !used.some(a => b.left < a.right + 5 && b.right > a.left - 5 && b.top < a.bottom + 5 && b.bottom > a.top - 5);
++    if (fits && free) used.push(b);
++    else node.style.visibility = 'hidden';
++  }
+ }
+ function setVb() { $('tmSvg').setAttribute('viewBox', tm.vb.join(' ')); sizeLabels(); }
+ function taxiShow(t) {
+   if (!t) return;
+   const svg = $('tmSvg');
+-  if (!tm || tm.key !== t.key) tm = { key: t.key, vb: t.vb.slice(), fresh: true, followed: false };
+-  tm.lw = t.lw || null;
+-  $('tmT').textContent = t.title || 'Carte de roulage'; $('tmS').textContent = t.sub || '';
+-  // le chemin en gros, dans l'ordre : W → B → Q → piste
+-  $('tmLegs').innerHTML = (t.legs || []).map((l) => '<b>' + esc(l) + '</b>').join('<i>→</i>');
+-  $('tmSay').textContent = t.say || '';
+-  svg.innerHTML = t.svg; // dessin fait par le tracker (données OpenStreetMap, textes échappés)
+-  if (tm.fresh) { tm.vb = fitBox(tm.vb, svg); tm.fresh = false; }
+-  tm.me = t.me || null;
++  if (!tm || tm.key !== t.key) {
++    tm = { key: t.key, vb: t.vb.slice(), whole: t.vb.slice(), followed: false, guide: null };
++    tm.vb = fitBox(tm.vb, svg);
++    tmFollow = true;
++    $('tmFollow').setAttribute('aria-pressed', 'true');
++  }
++  tm.lw = t.lw;
++  tm.me = t.me;
++  tm.packet = t;
++  if (t.guide && (!tm.guide || tm.guide.id !== t.guide.id)) tm.guide = t.guide;
++  $('tmT').textContent = t.title || 'Carte de roulage';
++  $('tmS').textContent = t.sub || '';
++  $('tmSource').textContent = [t.source, '© OpenStreetMap'].filter(Boolean).join(' · ');
++  $('tmPathName').textContent = t.unreliable ? 'Tracé indicatif' : t.preview ? 'Aperçu' : 'Trajet';
++  $('tmPathKey').style.background = t.unreliable ? '#9A580B' : '#B50F32';
++  $('tmFollow').disabled = !tm.me;
++  if (tm.svg !== t.svg) { svg.innerHTML = t.svg; tm.svg = t.svg; }
+   if (tmFollow) { followMe(!tm.followed); if (tm.me) tm.followed = true; }
+   setVb();
++  renderDirection();
+ }
+-// prochaine consigne du guidage (virage, piste à traverser, porte)
+-afv.on('taxi:guide', (g) => {
+-  $('tmNext').hidden = !g;
+-  if (!g) return;
+-  $('tmArw').textContent = g.arrived ? '✓' : g.gate ? '◉' : g.rwy ? '✋' : g.straight ? '↑' : g.side === 'droite' ? '↱' : g.side === 'gauche' ? '↰' : '↑';
+-  $('tmNextT').textContent = g.text;
+-  $('tmNextD').textContent = g.arrived ? '' : g.dist > 0 ? 'dans ' + g.dist + ' m' : 'maintenant';
+-  $('tmThen').textContent = g.then ? 'puis ' + g.then : (g.left ? 'reste ' + (g.left >= 1000 ? (g.left / 1000).toFixed(1).replace('.', ',') + ' km' : g.left + ' m') : '');
++function renderDirection() {
++  const { packet: t, guide } = tm, g = guide?.info;
++  const warning = t.unreliable || g?.offRoute;
++  const pane = $('tmNext');
++  pane.dataset.status = warning ? 'warning' : 'route';
++  $('tmArw').textContent = warning ? '!' : g?.arrived ? '✓' : g?.hold || g?.rwy ? '▣' :
++    g?.side === 'droite' ? '↱' : g?.side === 'gauche' ? '↰' : '↑';
++  $('tmNextT').textContent = g?.text || (t.unreliable ? 'Tracé indicatif' : t.preview ? 'En attente de la clairance' :
++    t.me ? 'Suis le chemin affiché' : 'En attente de ta position');
++  const dist = g?.dist > 0 ? 'Dans ' + g.dist + ' m' : '';
++  $('tmNextD').textContent = dist;
++  const current = g?.current ? 'Sur ' + g.current : '';
++  const left = g?.left > 0 ? 'Reste ' + (g.left >= 1000 ? (g.left / 1000).toFixed(1).replace('.', ',') + ' km' : g.left + ' m') : '';
++  const detail = g?.detail || (t.unreliable ? 'Suis les voies données par le contrôle' : [current, left].filter(Boolean).join(' · '));
++  $('tmThen').textContent = dist && detail ? ' · ' + detail : detail;
++  const legs = $('tmLegs'), active = g?.active;
++  const routeKey = JSON.stringify([t.legs, active]);
++  if (routeKey !== tm.legKey) {
++    tm.legKey = routeKey;
++    legs.innerHTML = (t.legs || []).map((l, i) => '<b' + (i === active ? ' class="active"' : '') + '>' + esc(l) + '</b>').join('<i>→</i>');
++    legs.hidden = !t.legs?.length;
++    legs.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
++  }
++}
++afv.on('taxi:guide', (packet) => {
++  if (!tm || !packet || packet.id !== tm.packet.guide?.id) return;
++  tm.guide = packet;
++  renderDirection();
+ });
+ afv.on('taxi:data', taxiShow);
+ // fenêtre agrandie ou rétrécie : même centre, nouvelles proportions
+@@ -81,6 +120,12 @@ window.addEventListener('resize', () => { if (tm) { tm.vb = fitBox(tm.vb, $('tmS
+ })();
+ $('tmX').addEventListener('click', () => afv.maxAction({ type: 'taxiClose' }));
+ $('tmTr').addEventListener('click', () => afv.maxAction({ type: 'taxiBig' }));
+-$('tmFollow').addEventListener('click', () => setFollow(!tmFollow));
++$('tmFollow').addEventListener('click', () => setFollow(true));
++$('tmOverview').addEventListener('click', () => {
++  if (!tm) return;
++  setFollow(false);
++  tm.vb = fitBox(tm.whole, $('tmSvg'));
++  setVb();
++});
+ $('tmOp').addEventListener('input', (e) => afv.maxAction({ type: 'taxiOpacity', v: +e.target.value / 100 }));
+ afv.maxAction({ type: 'taxiReady' });
 diff --git a/src/beyondatc.js b/src/beyondatc.js
 index c65c20c..48dbd32 100644
 --- a/src/beyondatc.js
@@ -128,11 +603,12 @@ index c65c20c..48dbd32 100644
    }
    if (!out.via.length && !out.stand && out.kind !== 'arr' && !out.rwy) return null;
 diff --git a/src/changelog.json b/src/changelog.json
-index 1e4d975..b3de0ac 100644
+index 1e4d975..7d1bb1f 100644
 --- a/src/changelog.json
 +++ b/src/changelog.json
-@@ -1,4 +1,6 @@
+@@ -1,4 +1,7 @@
  [
++  {"version": "1.1.1-test.5", "date": "2026-12-14", "added": ["Guidage de départ après le roulage ATC : voie actuelle, prochain virage, distance et point d’arrêt.", "Carte de roulage simplifiée avec avion directionnel, flèches sur le trajet et vue d’ensemble."], "fixed": ["Le guidage indique une carte indicative quand le trajet de l’ATC ne peut pas être reconstitué."], "removed": []},
 +  {"version": "1.1.1-test.4", "date": "2026-12-13", "added": ["Le Tracker conserve les noms composés des voies de roulage, dont LINK 28."], "removed": [], "fixed": []},
 +  {"version":"1.1.1-test.3","date":"2026-12-13","added":["Comparaison ponctuelle avec le palier visible sur le F-PLN du Fenix et la liaison ATC locale."],"removed":["Ordre de montée automatique de Max au passage du point SimBrief."],"fixed":["Priorité aux paliers explicites de SimBrief et affichage des niveaux sans arrondi au millier de pieds."]},
    {"version":"1.1.1-test.2","date":"2026-12-13","added":["Choix du canal Stable ou Test dans Mises à jour. Vérification automatique toutes les quatre heures."],"removed":[],"fixed":["Protection contre un changement de canal pendant un téléchargement."]},
@@ -154,8 +630,109 @@ index b26e2d6..6972cad 100644
        this.stepMin = this.stepMin || {};
        for (const st of plan.steps) {
          const k = 'step-' + st.ident;
+diff --git a/src/guidage.js b/src/guidage.js
+index b8ced61..34d877e 100644
+--- a/src/guidage.js
++++ b/src/guidage.js
+@@ -27,12 +27,17 @@ class TaxiGuide {
+   constructor(r) {
+     this.path = (r && r.path) || [];
+     this.names = (r && r.names) || [];
+-    this.park = (r && r.park) || null;
++    this.legs = r?.legs || [];
++    this.park = r?.park || null;
++    this.runway = r?.runway || '';
++    this.holding = r?.holding || '';
++    this.offRoute = false;
+     this.along = [0];
+     for (let i = 1; i < this.path.length; i++) this.along.push(this.along[i - 1] + distM(this.path[i - 1], this.path[i]));
+     this.total = this.along[this.along.length - 1] || 0;
+-    this.key = this.path.length ? this.path[0].lat.toFixed(5) + ',' + this.path[this.path.length - 1].lat.toFixed(5) + ',' + Math.round(this.total) : '';
+-    this.man = this.maneuvers();
++    this.key = JSON.stringify([this.path, this.names, this.runway, this.holding, this.park?.ref]);
++    this.visual = this.maneuvers();
++    this.man = this.visual.filter(m => !m.turn.straight || m.rwy);
+     this.s = 0; this.idx = 0; this.done = false; this.started = false; this.offSince = 0; this.offSaid = 0; this.said = new Set();
+   }
+   pointAt(s) {
+@@ -65,7 +70,7 @@ class TaxiGuide {
+       const bin = bearing(this.pointAt(at - 50), this.pointAt(at)), bout = bearing(this.pointAt(at), this.pointAt(Math.min(r.end, at + 70))); // assez loin pour les raccords arrondis
+       const t = turnWord(delta(bin, bout));
+       const rwy = /^piste/.test(r.name);
+-      if (t.straight && !rwy) continue; // tout droit d'un taxiway au suivant : rien à dire (pas de bavardage)
++      if (t.straight && !rwy && !r.name) continue;
+       man.push({ at, name: r.name, rwy, turn: t, text: rwy ? 'piste ' + r.name.replace(/^piste\s*/, '') + ' : arrête-toi avant et attends l’autorisation de traverser'
+         : t.word + (r.name ? ' sur ' + r.name : ' sur la voie de service') });
+     }
+@@ -90,11 +95,13 @@ class TaxiGuide {
+     if (this.done || !this.path.length || !t || t.lat == null) return [];
+     const out = [];
+     const pr = this.project(t); if (!pr) return [];
+-    if (pr.d > 300) { this.done = true; return []; } // loin du chemin : guidage arrêté
+-    if (pr.d > 50) {
++    this.offRoute = pr.d > 50;
++    if (this.offRoute) {
+       if (!this.offSince) this.offSince = Date.now();
+       if (Date.now() - this.offSince > 4000 && Date.now() - this.offSaid > 60000) { this.offSaid = Date.now(); out.push('Attention, tu t’écartes du chemin prévu.'); }
+-    } else this.offSince = 0;
++      return out;
++    }
++    this.offSince = 0;
+     if (pr.s >= this.s - 15) { this.s = Math.max(this.s, pr.s); this.idx = pr.i; }
+     const lead = Math.max(120, (t.gs || 0) * 0.514 * 12); // environ 12 s avant le virage, au moins 120 m
+     if (!this.started) {
+@@ -116,22 +123,40 @@ class TaxiGuide {
+     for (const m of this.man) if (m.at < this.s - 30) this.said.add(m.at);
+     // la porte
+     const left = this.total - this.s;
+-    if (!this.said.has('gate') && left <= Math.max(150, lead) && left > 40) { this.said.add('gate'); out.push((this.park ? (this.park.gate ? 'Ta porte ' : 'Ta place ') + this.park.ref : 'Le parking') + ' est dans ' + meters(left) + this.side() + '.'); }
+-    if (left <= 25 || (left < 60 && (t.gs || 0) < 2)) { this.done = true; out.push('Tu es arrivé ' + this.dest() + '. Avance doucement jusqu’au marquage.'); }
++    if (!this.said.has('gate') && left <= Math.max(150, lead) && left > 40) {
++      this.said.add('gate');
++      out.push((this.runway ? this.target() : this.park ? (this.park.gate ? 'Ta porte ' : 'Ta place ') + this.park.ref + ' est' : 'Le parking est') + ' dans ' + meters(left) + this.side() + '.');
++    }
++    if (left <= 25 || (left < 60 && (t.gs || 0) < 2)) {
++      this.done = true;
++      out.push(this.runway ? 'Point d’arrêt de la piste ' + this.runway + '. Attends la clairance de la tour.' : 'Tu es arrivé ' + this.dest() + '. Avance doucement jusqu’au marquage.');
++    }
+     return out;
+   }
+   // prochaine consigne pour l'affichage (bandeau de la carte) : { text, dist, side, rwy, then, left }
+   nextInfo() {
+     if (!this.path.length) return null;
+-    if (this.done) return { text: 'Tu es arrivé ' + this.dest() + '.', dist: 0, side: '', arrived: true, left: 0 };
+-    const m = this.man.find((x) => x.at > this.s - 10);
++    if (this.offRoute) return { text: 'Hors du tracé', detail: 'Vérifie la clairance et les panneaux', offRoute: true };
++    if (this.done) return { text: this.runway ? this.target() : 'Tu es arrivé ' + this.dest(), detail: this.runway ? 'Attends la clairance de la tour' : '', arrived: true };
++    const m = this.visual.find(x => x.at > this.s - 7);
++    let legIndex = -1, current = '';
++    for (const run of this.runs()) {
++      if (run.start > this.s) break;
++      current = run.name || '';
++      if (current === this.legs[legIndex + 1]) legIndex++;
++    }
++    const active = legIndex >= 0 && current === this.legs[legIndex] ? legIndex : -1;
+     const left = Math.max(0, Math.round(this.total - this.s));
+-    const r10 = (d) => Math.max(0, Math.round(d / 10) * 10);
+-    if (!m) return { text: (this.park ? (this.park.gate ? 'Porte ' : 'Place ') + this.park.ref : 'Parking') + this.side(), dist: r10(left), side: '', gate: true, left };
+-    const then = this.man.find((x) => x.at > m.at && x.at - m.at < 150);
+-    return { text: cap(m.text), dist: r10(m.at - this.s), side: m.turn.side || '', rwy: m.rwy, straight: !!m.turn.straight, then: then ? then.text : '', left };
++    const r10 = d => Math.max(0, Math.round(d / 10) * 10);
++    if (!m) return { text: this.target() + this.side(), dist: r10(left), current, active, hold: !!this.runway, gate: !this.runway, left };
++    return { text: cap(m.text), dist: r10(m.at - this.s), current, active, next: m.name,
++      side: m.turn.side || '', rwy: m.rwy, straight: !!m.turn.straight, left };
++  }
++  target() {
++    if (this.runway) return 'Point d’arrêt ' + (this.holding && this.holding !== 'point d’arrêt' ? this.holding + ' · ' : '') + 'piste ' + this.runway;
++    return this.park ? (this.park.gate ? 'Porte ' : 'Place ') + this.park.ref : 'Parking';
+   }
+-  dest() { return this.park ? (this.park.gate ? 'à la porte ' : 'au parking ') + this.park.ref : 'au parking'; }
++  dest() { return this.runway ? 'au point d’arrêt de la piste ' + this.runway : this.park ? (this.park.gate ? 'à la porte ' : 'au parking ') + this.park.ref : 'au parking'; }
+   // côté de la place par rapport au dernier tronçon du chemin
+   side() {
+     const P = this.park; if (!P || P.lat == null || this.path.length < 2) return '';
 diff --git a/src/main.js b/src/main.js
-index a5a7e18..f44c1c0 100644
+index a5a7e18..4e7959a 100644
 --- a/src/main.js
 +++ b/src/main.js
 @@ -6,6 +6,7 @@ const fs = require('fs');
@@ -166,7 +743,54 @@ index a5a7e18..f44c1c0 100644
  const { fetchOfp } = require('./simbrief');
  const { DemoFlight, demoPlan } = require('./demo');
  const { autoUpdater } = require('electron-updater');
-@@ -245,6 +246,16 @@ function handleTelemetry(t) {
+@@ -50,26 +51,33 @@ const sim = new SimLink();
+ // GSX (n'importe quel avion) : étapes annoncées par Max, durées et passagers dans le rapport
+ const { GsxWatch } = require('./gsx');
+ const gsxWatch = new GsxWatch(); // QNH réel à l'arrivée (envoyé par le tracker), alignement autorisé par BeyondATC
+-// Guidage au roulage jusqu'à la porte (virage par virage), d'après le chemin tracé sur la carte
++// Guidage du départ et de l'arrivée. L'identifiant associe les consignes au bon itinéraire.
+ const { TaxiGuide } = require('./guidage');
+-let taxiGuide = null, taxiGuideAt = 0;
+-function startTaxiGuide(r) {
+-  const g = new TaxiGuide(r);
+-  if (!g.path.length || g.total < 50) return;
+-  if (taxiGuide && !taxiGuide.done && taxiGuide.key === g.key) return; // même chemin (carte rouverte) : on garde l'avancement
+-  taxiGuide = g;
++let taxiGuide = null, taxiGuideAt = 0, taxiGuideId = 0;
++function guideSnapshot() {
++  return taxiGuide ? { id: taxiGuide.id, info: taxiGuide.nextInfo() } : null;
++}
++function startTaxiGuide(route, runway = '', holding = '') {
++  if (!route?.ok || route.approx || route.missing?.length || route.path.length < 2) {
++    taxiGuide = null;
++    return null;
++  }
++  const g = new TaxiGuide({ ...route, runway, holding: holding || route.holding });
++  if (taxiGuide?.key !== g.key) {
++    taxiGuide = g;
++    taxiGuide.id = ++taxiGuideId;
++  }
++  return guideSnapshot();
+ }
+ function taxiGuideTick(t) {
+   if (!taxiGuide || !t) return;
+-  if (!t.onGround) { taxiGuide = null; return; }
++  if (!t.onGround) { taxiGuideOut({ id: taxiGuide.id, info: null }); taxiGuide = null; return; }
+   const now = Date.now(); if (now - taxiGuideAt < 1000) return; taxiGuideAt = now;
+-  let lines = [];
+-  try { lines = taxiGuide.update({ lat: t.lat, lon: t.lon, gs: t.gs }); } catch (e) { taxiGuide = null; return; }
++  const lines = taxiGuide.update(t);
+   for (const text of lines) { send('auto:say', { text, level: '' }); if (flight) flight.log.push({ time: new Date().toISOString(), type: 'roulage', text }); }
+-  try { taxiGuideOut(taxiGuide && taxiGuide.nextInfo()); } catch (e) { /* rien */ }
+-  if (taxiGuide && taxiGuide.done) taxiGuide = null;
++  taxiGuideOut(guideSnapshot());
+ }
+-let taxiGuideOut = () => {}; // prochaine consigne vers la fenêtre de la carte (branché au démarrage)
++let taxiGuideOut = () => {};
+ let airportsPrefetch = () => {};
+ 
+ // ---------- sauvegarde locale (dossier de l'utilisateur) ----------
+@@ -245,6 +253,16 @@ function handleTelemetry(t) {
    const evs = flight.engine.update(t, t.time);
    for (const e of evs) {
      flight.log.push({ time: new Date().toISOString(), ...e });
@@ -183,6 +807,88 @@ index a5a7e18..f44c1c0 100644
      if (e.type === 'landing') onLanding(e);
      send('flight:event', e);
      if (e.type === 'phase' && e.phase === PHASES.length - 1) finishFlight();
+@@ -383,6 +401,8 @@ function finishFlight() {
+ 
+ function stopFlight(keep) {
+   flightPaused = false;
++  if (taxiGuide) taxiGuideOut({ id: taxiGuide.id, info: null });
++  taxiGuide = null;
+   if (flight && flight.timer) clearInterval(flight.timer);
+   if (keep) saveFlightState(true); else clearFlightState();
+   if (live) live.update(null);
+@@ -739,7 +759,10 @@ app.whenReady().then(() => {
+     taxiWin.on('moved', savePos); taxiWin.on('resized', savePos);
+     taxiWin.on('closed', () => { taxiWin = null; });
+   }
+-  taxiGuideOut = (g) => { if (taxiWin && !taxiWin.isDestroyed()) taxiWin.webContents.send('taxi:guide', g || null); };
++  taxiGuideOut = (g) => {
++    send('taxi:guide', g);
++    if (taxiWin && !taxiWin.isDestroyed()) taxiWin.webContents.send('taxi:guide', g);
++  };
+   ipcMain.on('max:push', (_e, d) => {
+     try { taxiUpdate(d && d.taxi); } catch (e) { /* rien */ }
+     if (maxWin && !maxWin.isDestroyed()) maxWin.webContents.send('max:data', Object.assign({}, d, { taxi: null })); // la carte n'est plus collée à Max
+@@ -792,7 +815,10 @@ app.whenReady().then(() => {
+   ipcMain.on('max:action', (_e, a) => {
+     if (!a || typeof a.type !== 'string') return;
+     if (a.type === 'close') { if (maxWin && !maxWin.isDestroyed()) maxWin.close(); return; }
+-    if (a.type === 'taxiReady') { if (taxiWin && !taxiWin.isDestroyed() && taxiLast) taxiWin.webContents.send('taxi:data', taxiLast); return; }
++    if (a.type === 'taxiReady') { if (taxiWin && !taxiWin.isDestroyed() && taxiLast) {
++      taxiWin.webContents.send('taxi:data', taxiLast);
++      if (taxiGuide?.id === taxiLast.guide?.id) taxiWin.webContents.send('taxi:guide', guideSnapshot());
++    } return; }
+     if (a.type === 'taxiOpacity') { if (taxiWin && !taxiWin.isDestroyed()) taxiWin.setOpacity(Math.max(0.4, Math.min(1, +a.v || 1))); return; }
+     // souris sur le copilote, ses bulles ou la carte : la fenêtre prend les clics ; ailleurs, ils passent au simulateur
+     if (a.type === 'mouse' && maxWin && !maxWin.isDestroyed()) { maxWin.setIgnoreMouseEvents(!a.on, { forward: true }); return; }
+@@ -1108,7 +1134,10 @@ app.whenReady().then(() => {
+   ipcMain.handle('app:show', () => { showMain(); return true; });
+   // ap : { icao, lat, lon } ; rwy : piste de départ (ex. 27L) ; pos : position de l'avion (facultative)
+   // opts.to = 'park' : roulage à l'arrivée jusqu'au parking (opts.park = place demandée, ex. « F23 »)
++  let taxiRequest = 0;
+   ipcMain.handle('roulage:get', async (_e, ap, rwy, pos, opts) => {
++    const request = ++taxiRequest;
++    const guide = (...args) => request === taxiRequest ? startTaxiGuide(...args) : null;
+     try {
+       if (!ap || !ap.icao) return { ok: false, error: 'Charge d’abord ton plan SimBrief.' };
+       const data = await roulage.airport(ap.icao, +ap.lat, +ap.lon);
+@@ -1121,8 +1150,7 @@ app.whenReady().then(() => {
+           if (!pos || !isFinite(pos.lat)) return Object.assign(base, { route: null, say: 'Le contrôle te donne : via ' + opts.atc.via.join(', ') + ' jusqu’' + (opts.atc.stand ? 'au ' + (opts.atc.gate ? 'gate ' : 'stand ') + opts.atc.stand : 'à ta place') + '.' });
+           const r = roulageMod.routeVia(data, pos, { via: opts.atc.via, crossings: opts.atc.crossings, park: park || null });
+           if (r.ok && !park && opts.atc.stand) r.park = { ref: opts.atc.stand, gate: !!opts.atc.gate };
+-          if (r.ok) startTaxiGuide(r);
+-          return Object.assign(base, { route: r.ok ? r : null, atc: opts.atc, say: r.ok ? roulageMod.sentence(r, '') : 'Le contrôle te donne : via ' + opts.atc.via.join(', ') + ' jusqu’' + (opts.atc.stand ? 'au stand ' + opts.atc.stand : 'à ta place') + '. ' + r.error });
++          return Object.assign(base, { guide: guide(r), route: r.ok ? r : null, atc: opts.atc, say: r.ok ? roulageMod.sentence(r, '') : 'Le contrôle te donne : via ' + opts.atc.via.join(', ') + ' jusqu’' + (opts.atc.stand ? 'au stand ' + opts.atc.stand : 'à ta place') + '. ' + r.error });
+         }
+         // contrôle sans chemin (« taxi to gate K45 », « taxi to your gate ») : plus court chemin jusqu'à cette place, sinon celle prévue
+         const want = (opts.atc && opts.atc.kind === 'arr' && opts.atc.stand) || opts.park;
+@@ -1134,8 +1162,7 @@ app.whenReady().then(() => {
+           return Object.assign(base, { route: null, say: 'Une fois posé à ' + ap.icao + ', je te montre le chemin jusqu’' + (park.gate ? 'à la porte ' : 'au parking ') + park.ref + '. En attendant, voici le plan de l’aéroport.' });
+         }
+         const r = roulageMod.route(data, pos, null, { park });
+-        if (r.ok) startTaxiGuide(r);
+-        return Object.assign(base, { route: r.ok ? r : null, say: roulageMod.sentence(r, '') });
++        return Object.assign(base, { guide: guide(r), route: r.ok ? r : null, say: roulageMod.sentence(r, '') });
+       }
+       rwy = String(rwy || '').toUpperCase().replace(/^RWY\s*/, '');
+       let thr = null;
+@@ -1155,14 +1182,15 @@ app.whenReady().then(() => {
+         const said = 'Le contrôle te donne : via ' + opts.atc.via.join(', ') + ' jusqu’au point d’arrêt ' + (opts.atc.holding || '') + ' de la piste ' + rwy + '.';
+         if (!pos || !isFinite(pos.lat)) return Object.assign(base, { route: null, atc: opts.atc, say: said });
+         const r = roulageMod.routeVia(data, pos, { via: opts.atc.via, crossings: opts.atc.crossings, holding: opts.atc.holding, thr });
+-        return Object.assign(base, { route: r.ok ? r : null, atc: opts.atc, say: r.ok ? roulageMod.sentence(r, rwy) : said + ' ' + r.error });
++        return Object.assign(base, { guide: guide(r, rwy, opts.atc.holding), route: r.ok ? r : null, atc: opts.atc, say: r.ok ? roulageMod.sentence(r, rwy) : said + ' ' + r.error });
+       }
+       if (!rwy || !thr) return Object.assign(base, { route: null, say: rwy ? 'Je ne trouve pas la piste ' + rwy + ' sur le plan de ' + ap.icao + '.' : 'Je ne connais pas encore ta piste de départ.' });
+       if (!pos || !isFinite(pos.lat) || roulageMod.distM(pos, { lat: +ap.lat, lon: +ap.lon }) > 6000) {
+         return Object.assign(base, { route: null, say: 'Place l’avion au parking de ' + ap.icao + ' et je te montre le chemin jusqu’à la piste ' + rwy + '.' });
+       }
+       const r = roulageMod.route(data, pos, thr);
+-      return Object.assign(base, { route: r.ok ? r : null, say: roulageMod.sentence(r, rwy) });
++      return Object.assign(base, { guide: opts?.atc ? guide(r, rwy, opts.atc.holding) : null,
++        atc: opts?.atc || null, route: r.ok ? r : null, say: roulageMod.sentence(r, rwy) });
+     } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+   });
+ 
 diff --git a/src/paliers.js b/src/paliers.js
 new file mode 100644
 index 0000000..74ad0e6
@@ -254,6 +960,37 @@ index 0000000..74ad0e6
 +  return { text: 'SimBrief prévoit un palier à ' + event.ident + when + '. Seule la clairance du contrôle fait foi.', voice: event.type === 'stepSoon' };
 +}
 +module.exports = { advisory, visibleStep };
+diff --git a/src/roulage.js b/src/roulage.js
+index 16fabfd..e4bb506 100644
+--- a/src/roulage.js
++++ b/src/roulage.js
+@@ -224,9 +224,14 @@ function routeVia(data, start, o) {
+   const names = segNames(steps);
+   const known = new Set(data.ways.map((w) => refNorm(w.ref)));
+   const missing = (o.via || []).filter((v) => !known.has(refNorm(v)));
++  let matched = 0, previousName = '';
++  for (const name of names.map(refNorm)) {
++    if (name !== previousName && name === V[matched]) matched++;
++    if (name) previousName = name;
++  }
+   return {
+     missing, ok: true, path, names, lengthM: Math.round(lenM), legs: o.via.slice(), crossings: (o.crossings || []).map((c) => 'piste ' + c).concat(legs.filter((l) => l.rwy && !(o.crossings || []).some((c) => l.name.includes(c))).map((l) => l.name)),
+-    start: G.pos.get(s.id), startGap: Math.round(s.d), end: G.pos.get(end.id), holding, thr: o.thr || null, park: o.park || null, atc: true, approx: offM > 80 || offRwy
++    start: G.pos.get(s.id), startGap: Math.round(s.d), end: G.pos.get(end.id), holding, thr: o.thr || null, park: o.park || null, atc: true, approx: offM > 80 || offRwy || matched < n
+   };
+ }
+ 
+@@ -235,7 +240,9 @@ function sentence(r, rwy) {
+   if (!r.ok) return r.error;
+   if (r.atc) {
+     const to = r.park ? (r.park.gate ? 'à la porte ' : 'au parking ') + r.park.ref : r.holding ? 'au point d’arrêt ' + (r.holding !== 'point d’arrêt' ? r.holding + ' ' : '') + 'de la piste ' + rwy : 'à la piste ' + rwy;
+-    return 'Roulage donné par le contrôle : via ' + r.legs.join(', ') + ' jusqu’' + to + '. Je te l’ai tracé sur la carte, environ ' + (r.lengthM >= 1000 ? (r.lengthM / 1000).toFixed(1).replace('.', ',') + ' km' : r.lengthM + ' mètres') + '.' +
++    const clearance = 'Roulage donné par le contrôle : via ' + r.legs.join(', ') + ' jusqu’' + to + '.';
++    if (r.approx || r.missing?.length) return clearance + ' Le tracé est indicatif, vérifie les voies données par le contrôle.';
++    return clearance + ' Je te l’ai tracé sur la carte, environ ' + (r.lengthM >= 1000 ? (r.lengthM / 1000).toFixed(1).replace('.', ',') + ' km' : r.lengthM + ' mètres') + '.' +
+       (r.crossings.length ? ' Attention : tu traverses ' + r.crossings.join(', ') + ', attends l’autorisation.' : '') +
+       ''; // (taxiways absents du plan OpenStreetMap : plus signalés, à la demande de la direction)
+   }
 diff --git a/src/simbrief.js b/src/simbrief.js
 index f1e0669..11924e8 100644
 --- a/src/simbrief.js
@@ -325,6 +1062,39 @@ index ed9c5e6..f2c4059 100644
 +
 +assert.deepStrictEqual(require('../src/beyondatc').parseLine('[Instruction] LAT2009, taxi to holding point runway 27L, via B, LINK 28, N1, expect departure').via,
 +  ['B','LINK 28','N1']);
+diff --git a/test/guidage.js b/test/guidage.js
+index 125d269..277b2b9 100644
+--- a/test/guidage.js
++++ b/test/guidage.js
+@@ -28,3 +28,28 @@ const g2 = new TaxiGuide({ path, names, park: null }); g2.update(Object.assign(P
+ g2.offSince = Date.now() - 5000; assert.ok(g2.update(Object.assign(P(80, 100), { gs: 10 })).some((x) => /t’écartes/.test(x)));
+ assert.strictEqual(turnWord(10).straight, true); assert.strictEqual(turnWord(-90).side, 'gauche'); assert.strictEqual(turnWord(170).word, 'fais un virage serré à droite');
+ console.log('GUIDAGE AU ROULAGE : TOUS LES TESTS PASSENT');
++
++// Départ vers 26R avant le début du roulage. Le bandeau suit aussi les changements de nom en ligne droite.
++const dep = new TaxiGuide({
++  path: [P(0,0), P(0,130), P(0,300), P(180,300), P(180,450), P(70,450), P(70,580)],
++  names: ['G4', 'G', 'TL1', 'E7', 'TL2', 'G'], legs: ['G4', 'G', 'TL1', 'E7', 'TL2', 'G'], runway: '26R', holding: 'G'
++});
++assert.strictEqual(dep.nextInfo().current, 'G4');
++assert.strictEqual(dep.nextInfo().next, 'G');
++assert.strictEqual(dep.nextInfo().straight, true);
++dep.update({ ...P(0,180), gs: 10 });
++assert.strictEqual(dep.nextInfo().current, 'G');
++assert.strictEqual(dep.nextInfo().active, 1);
++assert.strictEqual(dep.nextInfo().next, 'TL1');
++assert.strictEqual(dep.nextInfo().side, 'droite');
++assert.ok(dep.nextInfo().dist > 0);
++dep.update({ ...P(60,180), gs: 10 });
++assert.strictEqual(dep.nextInfo().offRoute, true);
++dep.update({ ...P(0,200), gs: 10 });
++assert.strictEqual(dep.nextInfo().next, 'TL1');
++dep.update({ ...P(70,490), gs: 10 });
++assert.strictEqual(dep.nextInfo().active, 5);
++dep.update({ ...P(70,560), gs: 0 });
++assert.strictEqual(dep.nextInfo().arrived, true);
++assert.match(dep.nextInfo().text, /Point d’arrêt G.*26R/);
++assert.match(dep.nextInfo().detail, /clairance de la tour/);
 diff --git a/test/paliers.js b/test/paliers.js
 index 87cf178..9d040ed 100644
 --- a/test/paliers.js
@@ -393,3 +1163,60 @@ index 3506b63..c5a7df9 100644
 +  assert(route.ok && !route.approx && !route.missing.length, 'la voie composée reste sur le tracé');
 +  assert(route.legs.includes('LINK 28'));
 +}
+diff --git a/test/taxi-overlay.cjs b/test/taxi-overlay.cjs
+new file mode 100644
+index 0000000..47fdd61
+--- /dev/null
++++ b/test/taxi-overlay.cjs
+@@ -0,0 +1,51 @@
++'use strict';
++
++const { app, BrowserWindow } = require('electron');
++const assert = require('node:assert/strict');
++const path = require('node:path');
++
++app.whenReady().then(async () => {
++  const win = new BrowserWindow({ show: false, width: 344, height: 360 });
++  const debug = win.webContents.debugger;
++  debug.attach('1.3');
++  await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `
++    window.taxiHandlers = {};
++    window.afv = { on: (event, fn) => window.taxiHandlers[event] = fn, maxAction() {} };
++  ` });
++  await win.loadFile(path.resolve(__dirname, '../renderer/taxi.html'));
++  const run = script => win.webContents.executeJavaScript(script);
++  const view = await run(`(() => {
++    const guides = window.taxiHandlers;
++    guides['taxi:data']({
++      key: 1, title: 'Roulage au départ', sub: 'LFPG · piste 26R',
++      vb: [-600, -430, 1200, 860], me: [0, 0], lw: 2,
++      source: 'BeyondATC', legs: ['G4', 'G', 'TL1', 'E7', 'TL2', 'G'],
++      guide: { id: 21, info: { text: 'Tourne à droite sur TL1', current: 'G', dist: 90, side: 'droite' } },
++      svg: '<g class="lb taxi-own" data-t="translate(0 0)"><circle r="20"/></g>' +
++        '<g class="lb taxi-tag" data-t="translate(0 0)"><rect x="-20" y="-10" width="40" height="20"/></g>'
++    });
++    const text = id => document.getElementById(id).textContent;
++    const ownClear = document.querySelector('.taxi-tag').style.visibility === 'hidden';
++    guides['taxi:guide']({ id: 20, info: { text: 'Ancien trajet' } });
++    const first = text('tmNextT');
++    guides['taxi:guide']({ id: 21, info: { text: 'Tourne à gauche sur E7', current: 'TL1', dist: 50, side: 'gauche' } });
++    document.getElementById('tmOverview').click();
++    const overview = document.getElementById('tmFollow').getAttribute('aria-pressed');
++    document.getElementById('tmFollow').click();
++    return { ownClear, first, next: text('tmNextT'), dist: text('tmNextD'), overview,
++      follow: document.getElementById('tmFollow').getAttribute('aria-pressed'),
++      mapHeight: document.getElementById('tmSvg').clientHeight,
++      fits: document.querySelector('.lg').getBoundingClientRect().bottom <= innerHeight,
++      source: text('tmSource') };
++  })()`);
++  assert.equal(view.ownClear, true);
++  assert.equal(view.first, 'Tourne à droite sur TL1');
++  assert.equal(view.next, 'Tourne à gauche sur E7');
++  assert.equal(view.dist, 'Dans 50 m');
++  assert.equal(view.overview, 'false');
++  assert.equal(view.follow, 'true');
++  assert.ok(view.mapHeight >= 130 && view.fits, JSON.stringify(view));
++  assert.match(view.source, /BeyondATC/);
++  console.log('Carte de roulage compacte : consigne, collision de libellés, vue d’ensemble et recentrage OK');
++  app.exit(0);
++}).catch(error => { console.error(error); app.exit(1); });
