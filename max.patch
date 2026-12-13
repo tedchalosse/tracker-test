@@ -381,7 +381,7 @@ index 282e93d..1b770a2 100644
 +
 +#taxiGuide { background: #152C46; color: #fff; font-weight: 700; border-radius: 7px; padding: 9px 12px; }
 diff --git a/renderer/taxi.html b/renderer/taxi.html
-index 7629b4f..b02a838 100644
+index 7629b4f..c323806 100644
 --- a/renderer/taxi.html
 +++ b/renderer/taxi.html
 @@ -5,44 +5,55 @@
@@ -418,7 +418,7 @@ index 7629b4f..b02a838 100644
 -.next span{display:block;font-size:13px;color:#FFD45C;font-weight:700}
 -.next i{display:block;font-size:11.5px;opacity:.8;font-style:normal}
 +html,body{margin:0;height:100%;background:var(--paper);font-family:'Segoe UI',system-ui,sans-serif;color:var(--ink);overflow:hidden;user-select:none}
-+.tmap{height:100%;display:flex;flex-direction:column;gap:6px;padding:8px;min-height:0;border:1px solid var(--line)}
++.tmap{height:100%;display:flex;flex-direction:column;gap:5px;padding:7px;min-height:0;border:1px solid var(--line)}
 +.tt{display:flex;align-items:center;gap:8px;-webkit-app-region:drag;cursor:grab}
 +.tt div{flex:1;min-width:0}.tt b{display:block;font-size:13px}.tt span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 +button{color:var(--ink);background:white;border:1px solid var(--line);border-radius:6px;font:700 11px 'Segoe UI',sans-serif;min-height:27px;padding:0 7px;cursor:pointer}
@@ -434,11 +434,11 @@ index 7629b4f..b02a838 100644
 +.next .dist{color:#FFDA78;font-weight:700}
 +.tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 +.tools #tmTr{margin-left:auto}
-+.legs{display:flex;align-items:center;gap:5px;flex:1;min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:thin;padding:1px}
++.legs{display:flex;align-items:center;gap:5px;flex:1;min-width:0;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;max-height:30px;padding:1px}
 +.legs b{color:#273C57;background:#E7EEF6;border:1px solid #D4DFEA;border-radius:4px;padding:2px 6px;font-size:11px}
 +.legs b.active{background:var(--route);border-color:var(--route);color:#fff}
 +.legs i{color:var(--muted);font:700 10px 'Segoe UI',sans-serif}
-+.map{position:relative;display:flex;flex:1;min-height:85px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#EDF2F6}
++.map{position:relative;display:flex;flex:1 1 0;min-height:120px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#EDF2F6}
 +.map svg{width:100%;height:100%;position:absolute;inset:0;cursor:grab;touch-action:none}
 +.map svg:active{cursor:grabbing}
 +.map .north{position:absolute;top:6px;right:7px;pointer-events:none;color:#203852;background:#FFFFFFD9;border:1px solid var(--line);border-radius:5px;text-align:center;padding:1px 5px;font:700 11px 'Segoe UI',sans-serif}
@@ -732,7 +732,7 @@ index b8ced61..34d877e 100644
    side() {
      const P = this.park; if (!P || P.lat == null || this.path.length < 2) return '';
 diff --git a/src/main.js b/src/main.js
-index a5a7e18..4e7959a 100644
+index a5a7e18..05cc1d5 100644
 --- a/src/main.js
 +++ b/src/main.js
 @@ -6,6 +6,7 @@ const fs = require('fs');
@@ -816,6 +816,18 @@ index a5a7e18..4e7959a 100644
    if (flight && flight.timer) clearInterval(flight.timer);
    if (keep) saveFlightState(true); else clearFlightState();
    if (live) live.update(null);
+@@ -723,9 +743,9 @@ app.whenReady().then(() => {
+     const { screen } = require('electron');
+     const wa = screen.getPrimaryDisplay().workArea, p = store.settings.taxiPos || {};
+     const inside = p.x != null && screen.getAllDisplays().some((d) => p.x >= d.bounds.x - 50 && p.x < d.bounds.x + d.bounds.width - 50 && p.y >= d.bounds.y - 10 && p.y < d.bounds.y + d.bounds.height - 50);
+-    const w = Math.max(300, Math.min(1600, p.w || 560)), h = Math.max(260, Math.min(1400, p.h || 520));
++    const w = Math.max(310, Math.min(1600, p.w || 560)), h = Math.max(340, Math.min(1400, p.h || 520));
+     taxiWin = new BrowserWindow({
+-      width: w, height: h, x: inside ? p.x : wa.x + 20, y: inside ? p.y : wa.y + wa.height - h - 20, minWidth: 280, minHeight: 240,
++      width: w, height: h, x: inside ? p.x : wa.x + 20, y: inside ? p.y : wa.y + wa.height - h - 20, minWidth: 310, minHeight: 340,
+       frame: false, resizable: true, alwaysOnTop: true, show: false, skipTaskbar: true, title: 'Carte de roulage',
+       icon: path.join(__dirname, '..', 'renderer', 'assets', 'icon.png'),
+       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
 @@ -739,7 +759,10 @@ app.whenReady().then(() => {
      taxiWin.on('moved', savePos); taxiWin.on('resized', savePos);
      taxiWin.on('closed', () => { taxiWin = null; });
@@ -1182,10 +1194,10 @@ index 0000000..bd89cb2
 +});
 diff --git a/test/taxi-overlay.cjs b/test/taxi-overlay.cjs
 new file mode 100644
-index 0000000..0539638
+index 0000000..4ac95ea
 --- /dev/null
 +++ b/test/taxi-overlay.cjs
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,57 @@
 +'use strict';
 +
 +const { app, BrowserWindow } = require('electron');
@@ -1198,7 +1210,7 @@ index 0000000..0539638
 +}, 20000);
 +
 +app.whenReady().then(async () => {
-+  const win = new BrowserWindow({ show: false, width: 344, height: 360, webPreferences: {
++  const win = new BrowserWindow({ show: false, frame: false, useContentSize: true, width: 344, height: 360, webPreferences: {
 +    preload: path.join(__dirname, 'taxi-overlay-preload.cjs'),
 +    backgroundThrottling: false
 +  } });
@@ -1226,7 +1238,8 @@ index 0000000..0539638
 +    document.getElementById('tmFollow').click();
 +    return { ownClear, first, next: text('tmNextT'), dist: text('tmNextD'), overview,
 +      follow: document.getElementById('tmFollow').getAttribute('aria-pressed'),
-+      mapHeight: document.getElementById('tmSvg').clientHeight,
++      width: innerWidth, height: innerHeight, mapHeight: document.getElementById('tmSvg').clientHeight,
++      sections: [...document.getElementById('tmap').children].map(el => [el.className, Math.round(el.getBoundingClientRect().height)]),
 +      fits: document.querySelector('.lg').getBoundingClientRect().bottom <= innerHeight,
 +      source: text('tmSource') };
 +  })()`);
@@ -1236,7 +1249,7 @@ index 0000000..0539638
 +  assert.equal(view.dist, 'Dans 50 m');
 +  assert.equal(view.overview, 'false');
 +  assert.equal(view.follow, 'true');
-+  assert.ok(view.mapHeight >= 130 && view.fits, JSON.stringify(view));
++  assert.ok(view.mapHeight >= Math.max(100, view.height * 0.39) && view.fits, JSON.stringify(view));
 +  assert.match(view.source, /BeyondATC/);
 +  console.log('Carte de roulage compacte : consigne, collision de libellés, vue d’ensemble et recentrage OK');
 +  clearTimeout(timeout);
