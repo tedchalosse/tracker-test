@@ -1,7 +1,7 @@
 name: Tracker Test 1.1.1-test.5
 on:
   push:
-    branches: ['test-1.1.1-test.5']
+    branches: ['test-1.1.1-test.5-r2']
 permissions:
   contents: write
 jobs:
