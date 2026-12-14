@@ -1,7 +1,7 @@
 name: Tracker 1.1.1-test.7 – Accès des pilotes
 on:
   push:
-    branches: ['test-acces-pilotes-1.1.1-test.7']
+    branches: ['test-acces-pilotes-1.1.1-test.7-r2']
 permissions:
   contents: read
 jobs:

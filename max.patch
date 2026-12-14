@@ -848,6 +848,31 @@ index 1e4d975e3e4ec916e5e8441b24eaa4d07398cb15..bdc7f3475070d8f7bb3e16ee0289bedc
    {"version":"1.1.1-test.2","date":"2026-12-13","added":["Choix du canal Stable ou Test dans Mises à jour. Vérification automatique toutes les quatre heures."],"removed":[],"fixed":["Protection contre un changement de canal pendant un téléchargement."]},
    {
      "version": "1.1.0-beta",
+diff --git a/src/chat.js b/src/chat.js
+index 43c4768ef68df407a9aa1f47265aa919ea33c74e..e11273842a5374ae4966bf517bef14ecd1dc0329 100644
+--- a/src/chat.js
++++ b/src/chat.js
+@@ -102,8 +102,9 @@ class Chat extends EventEmitter {
+ 
+   // Compte anonyme du pilote (créé une fois), sans forcément ouvrir le chat : sert aussi aux avions de la compagnie.
+   session() {
++    if (this.sessionP) return this.sessionP;
+     if (this.me && this.sb) return Promise.resolve(this.me);
+-    if (!this.sessionP) this.sessionP = this.openSession().finally(() => { this.sessionP = null; });
++    this.sessionP = this.openSession().finally(() => { this.sessionP = null; });
+     return this.sessionP;
+   }
+   async openSession() {
+@@ -122,7 +123,8 @@ class Chat extends EventEmitter {
+       session = r.data.session;
+     }
+     this.me = { id: session.user.id, pseudo: this.profile.pseudo, grade: this.profile.grade, admin: false, banned: false };
+-    await this.saveProfile();
++    try { await this.saveProfile(); }
++    catch (error) { this.me = null; throw error; }
+     return this.me;
+   }
+ 
 diff --git a/src/flight.js b/src/flight.js
 index b26e2d617a52c979131b721f1ee198141f3166a4..6972cad2d85981daf341b0b03973d093a527df93 100644
 --- a/src/flight.js
@@ -2154,10 +2179,10 @@ index f1e0669c98fcf03fd8bb2b2d039fb541fc916235..11924e8cefa334a59d89d09f456c6ed1
    // SID et STAR prévues (points de la procédure dans le navlog)
 diff --git a/supabase/tracker-pilots.sql b/supabase/tracker-pilots.sql
 new file mode 100644
-index 0000000000000000000000000000000000000000..d3943cd0c7d34f65a3bd092ebac1c9fd7e13c659
+index 0000000000000000000000000000000000000000..a5b29e8f47760d2b21dc3c75d3071700483a672e
 --- /dev/null
 +++ b/supabase/tracker-pilots.sql
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,83 @@
 +-- À appliquer après chat.sql, avant de distribuer la version qui vérifie les accès.
 +begin;
 +
@@ -2172,7 +2197,9 @@ index 0000000000000000000000000000000000000000..d3943cd0c7d34f65a3bd092ebac1c9fd
 +
 +-- Conserve le lien par UUID avec les vols, réservations et profils existants.
 +insert into public.tracker_pilots (pilot_id)
-+select id from public.pilots order by created_at, id
++select p.id from public.pilots p
++where not exists (select 1 from public.tracker_pilots t where t.pilot_id = p.id)
++order by p.created_at, p.id
 +on conflict (pilot_id) do nothing;
 +
 +create or replace function public.tracker_my_access()
@@ -2186,7 +2213,8 @@ index 0000000000000000000000000000000000000000..d3943cd0c7d34f65a3bd092ebac1c9fd
 +    raise exception 'Profil pilote requis' using errcode = '42501';
 +  end if;
 +
-+  insert into public.tracker_pilots (pilot_id) values (pilot)
++  insert into public.tracker_pilots (pilot_id)
++  select pilot where not exists (select 1 from public.tracker_pilots t where t.pilot_id = pilot)
 +  on conflict (pilot_id) do nothing;
 +
 +  return query
@@ -2376,10 +2404,10 @@ index 87cf178e39aa65bb23eea67a83f85e674e9b537b..9d040ed86cc199d39b7368dc90d7aa92
 +check().catch(err => { console.error(err); process.exitCode = 1; });
 diff --git a/test/pilot-access-postgres.sql b/test/pilot-access-postgres.sql
 new file mode 100644
-index 0000000000000000000000000000000000000000..3cedbc41547bb145b6c1c7d70509d2f47639f8db
+index 0000000000000000000000000000000000000000..57ea5d36c63d650daf2c28eff16f26704ce8000b
 --- /dev/null
 +++ b/test/pilot-access-postgres.sql
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,123 @@
 +\set ON_ERROR_STOP on
 +create role anon;
 +create role authenticated;
@@ -2436,6 +2464,9 @@ index 0000000000000000000000000000000000000000..3cedbc41547bb145b6c1c7d70509d2f4
 +begin
 +  if (select state from public.tracker_my_access()) is distinct from 'pending' then
 +    raise exception 'Le nouveau pilote doit être en attente';
++  end if;
++  if (select matricule from public.tracker_my_access()) is distinct from 'LAT003' then
++    raise exception 'Les vérifications récurrentes ne doivent pas consommer de matricule';
 +  end if;
 +end;
 +$$;
