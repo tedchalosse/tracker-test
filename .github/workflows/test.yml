@@ -1,7 +1,7 @@
-name: Tracker 1.1.1-test.7 – Accès des pilotes
+name: Tracker 1.1.1-test.8 – Matricules et affichage
 on:
   push:
-    branches: ['test-acces-pilotes-1.1.1-test.7-r2']
+    branches: ['test-affichage-1.1.1-test.8']
 permissions:
   contents: read
 jobs:
@@ -35,6 +35,7 @@ jobs:
           PGPASSWORD: tracker_ci
         run: |
           git apply ../max.patch
+          git apply ../viewport.patch
           psql -h localhost -U postgres -f test/pilot-access-postgres.sql
   test:
     runs-on: windows-latest
@@ -58,7 +59,8 @@ jobs:
         shell: bash
         run: |
           git apply ../max.patch
-          test "$(node -p "require('./package.json').version")" = "1.1.1-test.7"
+          git apply ../viewport.patch
+          test "$(node -p "require('./package.json').version")" = "1.1.1-test.8"
       - name: Installer NSIS
         shell: pwsh
         run: |
@@ -86,12 +88,15 @@ jobs:
       - name: Vérifier la carte de roulage dans Electron
         timeout-minutes: 2
         run: npx --no-install electron test/taxi-overlay.cjs
+      - name: Vérifier l’affichage du Tracker dans Electron
+        timeout-minutes: 2
+        run: npx --no-install electron test/tracker-viewport.cjs
       - name: Fabriquer l'appli et l'installateur
         run: npm run dist
       - uses: actions/upload-artifact@v4
         with:
-          name: Tracker-1.1.1-test.7-acces-pilotes
+          name: Tracker-1.1.1-test.8-matricules-affichage
           path: |
-            tracker/dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.7.exe
+            tracker/dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.8.exe
             tracker/supabase/tracker-pilots.sql
           if-no-files-found: error

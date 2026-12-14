@@ -1,0 +1,675 @@
+diff --git a/package-lock.json b/package-lock.json
+index 45950b7..0dbcaf9 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "air-france-virtuel-tracker",
+-  "version": "1.1.1-test.7",
++  "version": "1.1.1-test.8",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "air-france-virtuel-tracker",
+-      "version": "1.1.1-test.7",
++      "version": "1.1.1-test.8",
+       "license": "UNLICENSED",
+       "dependencies": {
+         "@supabase/supabase-js": "^2.119.2",
+diff --git a/package.json b/package.json
+index 5d349e0..683fece 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "air-france-virtuel-tracker",
+-  "version": "1.1.1-test.7",
++  "version": "1.1.1-test.8",
+   "description": "Tracker de vol (ACARS) Air France Virtuel pour Microsoft Flight Simulator",
+   "main": "src/main.js",
+   "scripts": {
+diff --git a/renderer/app.js b/renderer/app.js
+index 276ce35..a9c6395 100644
+--- a/renderer/app.js
++++ b/renderer/app.js
+@@ -1,5 +1,5 @@
+ 'use strict';
+-/* global afv */
++/* global afv, trackerViewport */
+ const $ = (id) => document.getElementById(id);
+ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+ const PHASES = ['Boarding', 'Roulage', 'Décollage', 'Montée', 'Croisière', 'Descente', 'Approche', 'Atterrissage', 'Parking'];
+@@ -21,6 +21,7 @@ function showTab(name) {
+   if (name === 'sons') loadUa();
+   if (name === 'carriere' || name === 'missions' || name === 'infos') refreshCareer();
+   if (name === 'infos' && !S.metarAt) loadMetar();
++  trackerViewport.schedule();
+ }
+ 
+ // ---------------- voix et annonces ----------------
+@@ -1720,23 +1721,10 @@ function renderNavlog() {
+       const eta = gs && dist > 0 ? utc(Date.now() + dist / gs * 3600000) : '—';
+       return '<tr class="' + cls + '"><td>' + esc(p.ident) + '</td><td>' + lvl(p.alt || 0) + '</td><td>' + (dist > 0 ? fmt(dist) : '—') + '</td><td>' + eta + '</td><td>' + (p.fuelKg != null ? fmt(p.fuelKg / 1000, 1) + ' t' : '—') + '</td></tr>';
+     }).join('') + '</tbody></table></div>';
+-  // on garde la position de lecture du pilote ; on ne recentre sur le prochain point que lorsqu'il change
+-  // (et pas s'il vient de faire défiler la liste lui-même)
+-  const sc = el.querySelector('.scroll'), cur = el.querySelector('tr.cur');
+-  const N = S.navlogView || (S.navlogView = { top: 0, next: null, userAt: 0 });
+-  sc.scrollTop = N.top;
+-  if (cur && N.next !== nextIdx && Date.now() - N.userAt > 20000 && !el.classList.contains('all')) sc.scrollTop = Math.max(0, cur.offsetTop - 60);
+-  N.next = nextIdx; N.top = sc.scrollTop;
+-  sc.addEventListener('scroll', () => { N.top = sc.scrollTop; }, { passive: true });
+-  sc.addEventListener('wheel', () => { N.userAt = Date.now(); }, { passive: true });
+-  sc.addEventListener('pointerdown', () => { N.userAt = Date.now(); }, { passive: true });
+-}
+-$('btnNavlogAll').addEventListener('click', () => {
+-  const on = !$('navlog').classList.contains('all');
+-  $('navlog').classList.toggle('all', on);
+-  $('btnNavlogAll').textContent = on ? 'Réduire' : 'Tout afficher';
+-  $('btnNavlogAll').setAttribute('aria-pressed', String(on));
+-});
++  if (S.navlogNext !== nextIdx) trackerViewport.position('navlog', Math.max(0, nextIdx));
++  S.navlogNext = nextIdx;
++}
++$('btnNavlogAll').addEventListener('click', () => trackerViewport.position('navlog', Math.max(0, S.navlogNext || 0)));
+ function renderProfile() {
+   const svg = $('profile'), R = S.route;
+   if (!R) { svg.innerHTML = '<text x="320" y="85" text-anchor="middle" fill="#5B667D" font-size="13">Profil disponible avec un plan SimBrief</text>'; return; }
+@@ -2222,7 +2210,6 @@ function showBriefing(pl, auto) {
+ }
+ function renderBriefing(pl, auto, quiet) {
+   if (!pl) return;
+-  const box = $('briefBody').closest('.modal-box') || $('briefBody'), keep = box.scrollTop;
+   const W = S.briefWx && S.briefWx.key === planKey(pl) ? S.briefWx : null;
+   const obs = (m) => m && m.obsMs && isFinite(m.obsMs) ? ' · observé à ' + new Date(m.obsMs).toISOString().slice(11, 16) + 'Z' : '';
+   const dep = decodeMetar((W && W.dep && W.dep.raw) || pl.metarDep), arr = decodeMetar((W && W.arr && W.arr.raw) || pl.metarArr), alt = decodeMetar((W && W.alt && W.alt.raw) || pl.metarAltn);
+@@ -2321,7 +2308,7 @@ function renderBriefing(pl, auto, quiet) {
+   say.push(tips[0] + ' Bon vol commandant !');
+   S.briefSay = say.join(' ').replace(/kt/g, 'nœuds').replace(/°/g, ' degrés');
+   if (S.briefDetached) afv.briefPush({ sub: $('briefSub').textContent, html: $('briefBody').innerHTML, talking: !!S.briefTalking }); // fenêtre détachée, au-dessus du simu
+-  if (quiet) { box.scrollTop = keep; return; } // mise à jour en direct : rien d'autre ne bouge
++  if (quiet) return;
+   $('briefModal').hidden = false;
+   $('btnBriefing').hidden = false;
+   // le briefing reste dans sa fenêtre : le petit Max (copilote par-dessus le simulateur) ne le dit pas ; « Écouter Max » le lit à la demande
+@@ -2566,7 +2553,7 @@ function chatMsgHtml(m, prev) {
+ }
+ function renderChatList(keepScroll) {
+   const box = $('chatList');
+-  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
++  const atBottom = trackerViewport.atEnd('chatList');
+   let h = '', prev = null, day = '';
+   for (const m of CH.msgs) {
+     const d = chatDay(m.created_at);
+@@ -2574,7 +2561,7 @@ function renderChatList(keepScroll) {
+     h += chatMsgHtml(m, prev); prev = m;
+   }
+   box.innerHTML = h || (CH.status && CH.status.state === 'ready' ? '<p class="muted" style="text-align:center;margin-top:40px">Aucun message pour le moment. Lance la conversation !</p>' : '');
+-  if (!keepScroll || atBottom) box.scrollTop = box.scrollHeight;
++  if (!keepScroll || atBottom) trackerViewport.position('chatList', -1);
+ }
+ function renderChatStatus() {
+   const st = CH.status || { state: 'off' };
+@@ -2614,7 +2601,7 @@ afv.on('chat:message', (m) => {
+   if (!(me && m.user_id === me.id) && !(chatOpen() && document.hasFocus())) { CH.unread++; chatBadge(); }
+ });
+ afv.on('chat:removed', (id) => { CH.msgs = CH.msgs.filter((m) => m.id !== id); renderChatList(true); });
+-document.querySelector('[data-tab=chat]').addEventListener('click', () => { CH.unread = 0; chatBadge(); if (CH.status && CH.status.state !== 'ready') afv.chatStart(); setTimeout(() => { $('chatList').scrollTop = $('chatList').scrollHeight; $('chatInput').focus(); }, 50); });
++document.querySelector('[data-tab=chat]').addEventListener('click', () => { CH.unread = 0; chatBadge(); if (CH.status && CH.status.state !== 'ready') afv.chatStart(); setTimeout(() => { trackerViewport.position('chatList', -1); $('chatInput').focus(); }, 50); });
+ window.addEventListener('focus', () => { if (chatOpen()) { CH.unread = 0; chatBadge(); } });
+ $('chatInput').addEventListener('input', () => { $('chatCount').textContent = $('chatInput').value.length + ' / 500'; });
+ $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('chatForm').requestSubmit(); } });
+@@ -2624,7 +2611,7 @@ $('chatForm').addEventListener('submit', async (e) => {
+   $('chatBtn').disabled = true; $('chatErr').textContent = '';
+   const r = await afv.chatSend(t);
+   $('chatBtn').disabled = false;
+-  if (r.ok) { $('chatInput').value = ''; $('chatCount').textContent = '0 / 500'; $('chatList').scrollTop = $('chatList').scrollHeight; }
++  if (r.ok) { $('chatInput').value = ''; $('chatCount').textContent = '0 / 500'; trackerViewport.position('chatList', -1); }
+   else $('chatErr').textContent = r.error;
+   $('chatInput').focus();
+ });
+@@ -3062,7 +3049,7 @@ async function renderFlightAdmin(reload) {
+     '<button class="btn red" data-fasave>' + (S.fadm.edit && S.fadm.edit.existing ? 'Enregistrer' : 'Ajouter') + '</button>' + (S.fadm.edit ? '<button class="btn ghost" data-facancel>Annuler</button>' : '') + '</div>' +
+     '<div class="small" id="faMsg" style="margin-top:6px;color:var(--red)">' + esc(S.fadm.msg) + '</div></div>' +
+     '<div class="row" style="margin:10px 0"><input id="faSearch" value="' + esc(S.fadm.q) + '" placeholder="Rechercher un vol, un aéroport…" style="width:260px;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px"></div>' +
+-    '<div style="max-height:360px;overflow:auto"><table class="plan-t"><thead><tr><th>Vol</th><th>Trajet</th><th>Départ</th><th>Durée</th><th>Avion</th><th>Jours</th><th></th></tr></thead><tbody>' +
++    '<div data-paged-table><table class="plan-t"><thead><tr><th>Vol</th><th>Trajet</th><th>Départ</th><th>Durée</th><th>Avion</th><th>Jours</th><th></th></tr></thead><tbody>' +
+     rows.slice(0, 300).map((r) => '<tr' + (r.active ? '' : ' style="opacity:.45"') + '><td class="n">' + esc(r.number) + '</td><td><b>' + esc(r.dep_airport) + ' → ' + esc(r.arr_airport) + '</b>' + (r.note ? '<div class="muted small">' + esc(r.note) + '</div>' : '') + '</td><td>' + esc(r.dep_utc) + 'Z</td><td>' + hm(r.block_min) + '</td><td>' + (r.aircraft_type === 'B77W' ? '777-300ER' : 'A320') + '</td>' +
+       '<td class="small">' + ((r.days || []).length === 7 ? 'tous' : (r.days || []).map((d) => DAYS[d - 1]).join(' ')) + '</td><td><div class="row">' +
+       (r.active ? '<button class="btn small ghost" data-faedit="' + esc(r.number) + '">Modifier</button><button class="btn small ghost" data-faoff="' + esc(r.number) + '">Retirer</button>' : '<span class="muted small">retiré</span><button class="btn small ghost" data-faon="' + esc(r.number) + '">Remettre</button>') + '</div></td></tr>').join('') +
+@@ -3071,7 +3058,7 @@ async function renderFlightAdmin(reload) {
+ document.addEventListener('input', (e) => { if (e.target && e.target.id === 'faSearch') { S.fadm.q = e.target.value; const pos = e.target.selectionStart; renderFlightAdmin().then(() => { const i = $('faSearch'); i.focus(); i.setSelectionRange(pos, pos); }); } });
+ document.addEventListener('click', async (e) => {
+   const ed = e.target.closest('[data-faedit]');
+-  if (ed) { const r = S.fadm.rows.find((x) => x.number === ed.dataset.faedit); S.fadm.edit = { existing: true, number: r.number, from: r.dep_airport, to: r.arr_airport, dep: r.dep_utc, block: r.block_min, type: r.aircraft_type, days: r.days || [], note: r.note || '' }; S.fadm.msg = ''; renderFlightAdmin(); $('flightAdmin').scrollIntoView({ behavior: 'smooth' }); return; }
++  if (ed) { const r = S.fadm.rows.find((x) => x.number === ed.dataset.faedit); S.fadm.edit = { existing: true, number: r.number, from: r.dep_airport, to: r.arr_airport, dep: r.dep_utc, block: r.block_min, type: r.aircraft_type, days: r.days || [], note: r.note || '' }; S.fadm.msg = ''; renderFlightAdmin(); trackerViewport.reveal($('flightAdmin')); return; }
+   if (e.target.closest('[data-facancel]')) { S.fadm.edit = null; S.fadm.msg = ''; renderFlightAdmin(); return; }
+   const off = e.target.closest('[data-faoff]');
+   if (off) { if (!window.confirm('Retirer le vol ' + off.dataset.faoff + ' du programme ? Tu pourras le remettre plus tard.')) return; const r = await afv.flightRemove(off.dataset.faoff); S.fadm.msg = r.ok ? '' : r.error; await renderFlightAdmin(true); return; }
+diff --git a/renderer/index.html b/renderer/index.html
+index 137ede3..611d08f 100644
+--- a/renderer/index.html
++++ b/renderer/index.html
+@@ -5,6 +5,7 @@
+ <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: file: https://raw.githubusercontent.com https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at https://server.arcgisonline.com https://tilecache.rainviewer.com https://yoqyfwdvpnttnzcvlnoe.supabase.co; media-src 'self' file:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+ <title>Les Ailes Tricolores – Tracker</title>
+ <link rel="stylesheet" href="style.css">
++<link rel="stylesheet" href="viewport.css">
+ </head>
+ <body>
+ <div class="app">
+@@ -275,9 +276,9 @@
+       </div>
+ 
+       <div class="body" id="live" hidden>
+-        <div class="strip" id="strip"></div>
+-        <div class="phases" id="phases"></div>
+-        <div class="ops-grid">
++        <div class="strip" id="strip" data-page-fixed></div>
++        <div class="phases" id="phases" data-page-fixed></div>
++        <div class="ops-grid" data-page-title="Suivi du vol">
+           <div class="col">
+             <div class="card map-card">
+               <div class="row between" style="margin-bottom:8px"><h3 class="caps">Carte du vol</h3>
+@@ -286,11 +287,9 @@
+                 <div class="map-zoom"><button type="button" data-mapzoom="in" title="Zoomer" aria-label="Zoomer">+</button><button type="button" data-mapzoom="out" title="Dézoomer" aria-label="Dézoomer">−</button></div></div>
+               <div class="map-legend"><span id="mapFrom"></span><span id="mapDist"></span><span id="mapTo"></span></div>
+             </div>
+-            <div class="card"><h3 class="caps">Profil vertical</h3><svg id="profile" viewBox="0 0 640 160" role="img" aria-label="Profil vertical du vol"></svg></div>
+           </div>
+           <div class="col">
+             <div class="card"><h3 class="caps">Paramètres en direct</h3><div class="kp" id="telem"></div></div>
+-            <div class="card"><div class="row between"><h3 class="caps">Navlog SimBrief</h3><button class="btn small ghost" id="btnNavlogAll" aria-pressed="false" title="Afficher tout le plan de vol">Tout afficher</button></div><div id="navlog" class="navlog"></div></div>
+             <div class="card max-card">
+               <div class="max-head">
+                 <div class="max-avatar" aria-hidden="true">
+@@ -305,10 +304,18 @@
+               <p class="muted small" id="maxVoiceHint" hidden>Max peut parler à voix haute : installe sa voix dans <button class="linkbtn" data-goto="reglages">Réglages</button>.</p>
+               <div id="alerts" class="alerts"></div>
+             </div>
++          </div>
++        </div>
++        <div class="ops-grid" data-page-title="Plan de vol" data-new-page>
++          <div class="col">
++            <div class="card"><h3 class="caps">Profil vertical</h3><svg id="profile" viewBox="0 0 640 160" role="img" aria-label="Profil vertical du vol"></svg></div>
++            <div class="card"><div class="row between"><h3 class="caps">Navlog SimBrief</h3><button class="btn small ghost" id="btnNavlogAll">Prochain point</button></div><div id="navlog" class="navlog"></div></div>
+             <div class="card" id="todCard">
+               <h3>TOD (début de descente)</h3>
+               <div id="todText" class="muted">Charge un plan SimBrief pour que Max calcule le TOD.</div>
+             </div>
++          </div>
++          <div class="col">
+             <div class="card audio">
+               <div class="row between"><h3>Annonces à bord</h3><button class="btn small ghost" id="btnMute" aria-pressed="false">Couper les annonces</button></div>
+               <div id="annNow" class="muted">Aucune annonce en cours.</div>
+@@ -374,20 +381,30 @@
+ 
+     <!-- ===================== RÉGLAGES ===================== -->
+     <section class="tab" id="tab-reglages">
+-      <header class="top"><div><h1>Réglages</h1></div></header>
++      <header class="top"><h1>Réglages</h1><div class="row"><button class="btn red" id="btnSaveSettings">Enregistrer</button><button class="btn ghost" id="btnOpenData">Ouvrir le dossier des données</button><span class="muted" id="setMsg"></span></div></header>
+       <div class="body">
+-        <div class="card settings">
++        <div class="card settings" data-page-title="Profil">
++          <h2>Profil pilote</h2>
+           <p>Matricule <strong id="pilotMatricule"></strong></p>
+           <label class="field">Mon nom de pilote <input id="sPilot"></label>
+           <label class="field">Nom d’utilisateur SimBrief <input id="sSimbrief" placeholder="ton identifiant SimBrief"></label>
++          </div>
++        <div class="card settings" data-page-title="Audio et copilote">
++          <h2>Audio et copilote</h2>
+           <label class="check"><input type="checkbox" id="sAnn"> Jouer les annonces à bord</label>
+           <label class="field">Volume des annonces <input type="range" id="sVol" min="0" max="1" step="0.05"></label>
+           <label class="check"><input type="checkbox" id="sMaxVoice"> Max parle à voix haute</label>
+           <label class="check"><input type="checkbox" id="sMaxOverlay"> Afficher Max par-dessus le simulateur pendant le vol (le copilote dessiné, en bas à droite, avec ses bulles et la carte de roulage)</label>
+           <label class="field">Volume de Max <input type="range" id="sMaxVol" min="0" max="1" step="0.05"></label>
++          </div>
++        <div class="card settings" data-page-title="Communauté">
++          <h2>Communauté</h2>
+           <label class="check"><input type="checkbox" id="sChat"> Activer le chat entre pilotes</label>
+           <label class="check"><input type="checkbox" id="sLive"> Me montrer aux autres pilotes quand je vole (rubrique « Pilotes en vol »)</label>
+           <label class="check"><input type="checkbox" id="sDiscordFlights"> Annoncer mes vols sur le Discord de la compagnie (décollage dans #vols-en-cours, rapport dans #rapports-de-vol, vols de « Ma journée » dans #planning-du-jour)</label>
++          </div>
++        <div class="card settings" data-page-title="Simulateur">
++          <h2>Simulateur</h2>
+           <label class="check"><input type="checkbox" id="sCloseRex"> Fermer REX Atmos quand je ferme MSFS</label>
+           <label class="check"><input type="checkbox" id="sScenes"> Scènes des aéroports de ma journée activées toutes seules dans le Community (comme MSFS Addons Linker), puis retirées quand la journée est finie ou annulée</label>
+           <div class="row wrap" style="margin:-2px 0 8px 26px"><button class="btn small ghost" id="btnScenesLib" type="button">Choisir ma bibliothèque de scènes</button><button class="btn small ghost" id="btnScenesCheck" type="button">Vérifier les conflits</button><span class="muted small" id="scenesMsg"></span></div>
+@@ -400,19 +417,22 @@
+               Une scène est trouvée si le code OACI de l’aéroport (ex. LFPG) est dans le nom de son dossier ou dans son titre. Le tracker ne retire que les liens qu’il a créés lui-même, jamais tes vrais dossiers.
+             </div>
+           </details>
++          </div>
++        <div class="card settings" data-page-title="Suivi du vol">
++          <h2>Suivi du vol</h2>
+           <label class="check"><input type="checkbox" id="sBatc"> Synchroniser Max avec BeyondATC : quand le contrôle te donne ton roulage, Max ouvre la carte avec ce chemin</label>
+           <label class="check"><input type="checkbox" id="sDiscord"> Afficher mon vol sur Discord (« Joue à Les Ailes Tricolores »)</label>
+           <label class="check"><input type="checkbox" id="sTray"> Quand je ferme la fenêtre, garder le tracker près de l’horloge de Windows</label>
+           <label class="field">Atterrissage dur à partir de (ft/min) <input type="number" id="sHard1" min="200" max="2000" step="50"></label>
+           <label class="field">Atterrissage très dur à partir de (ft/min) <input type="number" id="sHard2" min="300" max="3000" step="50"></label>
+-          <div class="row"><button class="btn red" id="btnSaveSettings">Enregistrer</button><button class="btn ghost" id="btnOpenData">Ouvrir le dossier des données</button><span class="muted" id="setMsg"></span></div>
++
+         </div>
+-        <section class="card settings" id="pilot-access-admin" hidden>
++        <section class="card settings" id="pilot-access-admin" data-page-title="Accès des pilotes" data-new-page hidden>
+           <div class="row between"><h2>Direction · Accès des pilotes</h2><button class="btn ghost" type="button" id="pilot-access-reload">Actualiser</button></div>
+           <p id="pilot-access-result" class="muted" role="status"></p>
+           <ul id="pilot-access-list"></ul>
+         </section>
+-        <div class="card settings">
++        <div class="card settings" data-page-title="Voix de Max" data-new-page>
+           <h2>Voix de Max</h2>
+           <div id="voiceCard"></div>
+           <h3 style="margin-top:14px">Voix Azure (meilleure qualité, internet)</h3>
+@@ -521,6 +541,7 @@
+ <script src="callouts.js"></script>
+ <script src="askmax.js"></script>
+ <script src="achicons.js"></script>
++<script src="viewport.js"></script>
+ <script src="app.js"></script>
+ <script src="pilot-access-admin.js"></script>
+ </body>
+diff --git a/renderer/taxi.html b/renderer/taxi.html
+index 37d879b..62bc878 100644
+--- a/renderer/taxi.html
++++ b/renderer/taxi.html
+@@ -25,7 +25,7 @@ button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(-
+ .next .dist{color:#FFDA78;font-weight:700}
+ .tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+ .tools #tmTr{margin-left:auto}
+-.legs{display:flex;align-items:center;gap:5px;flex:1;min-width:0;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;max-height:30px;padding:1px}
++.legs,.leg-items{display:flex;align-items:center;gap:5px;min-width:0}.leg-items{flex:1;flex-wrap:wrap}.legs button{min-width:26px;padding:1px 5px}
+ .legs b{color:#273C57;background:#E7EEF6;border:1px solid #D4DFEA;border-radius:4px;padding:2px 6px;font-size:11px}
+ .legs b.active{background:var(--route);border-color:var(--route);color:#fff}
+ .legs i{color:var(--muted);font:700 10px 'Segoe UI',sans-serif}
+@@ -53,7 +53,11 @@ button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(-
+     <button type="button" id="tmHeading" title="Orienter la carte dans le sens de l’avion" aria-pressed="true">Cap suivi</button>
+     <button type="button" id="tmTr" title="Ouvrir la grande carte dans le Tracker">Tracker</button>
+   </div>
+-  <div class="legs" id="tmLegs" aria-label="Voies dans l’ordre"></div>
++  <div class="legs" id="tmLegs" aria-label="Voies dans l’ordre" hidden>
++    <button type="button" id="tmLegPrev" aria-label="Voies précédentes">‹</button>
++    <div class="leg-items" id="tmLegItems"></div>
++    <button type="button" id="tmLegNext" aria-label="Voies suivantes">›</button>
++  </div>
+   <div class="map"><svg id="tmSvg" viewBox="0 0 1000 780" role="img" aria-label="Carte de roulage avec ton chemin"><g id="tmScene"></g><g id="tmTurn" hidden pointer-events="none"></g></svg><span class="north" aria-label="Nord"><b id="tmNorth">↑</b> N</span></div>
+   <div class="lg"><span><i id="tmPathKey" style="background:#B50F32"></i><span id="tmPathName">Trajet</span></span><span><i style="background:#3B4660"></i>Pistes</span><span class="source" id="tmSource"></span></div>
+ </div>
+diff --git a/renderer/taxi.js b/renderer/taxi.js
+index e9bb346..ed7472a 100644
+--- a/renderer/taxi.js
++++ b/renderer/taxi.js
+@@ -104,15 +104,25 @@ function renderDirection() {
+   const left = g?.left > 0 ? 'Reste ' + (g.left >= 1000 ? (g.left / 1000).toFixed(1).replace('.', ',') + ' km' : g.left + ' m') : '';
+   const detail = g?.detail || (t.unreliable ? 'Suis les voies données par le contrôle' : [current, left].filter(Boolean).join(' · '));
+   $('tmThen').textContent = dist && detail ? ' · ' + detail : detail;
+-  const legs = $('tmLegs'), active = g?.active;
+-  const routeKey = JSON.stringify([t.legs, active]);
++  const routeKey = JSON.stringify([t.legs, g?.active]);
+   if (routeKey !== tm.legKey) {
+     tm.legKey = routeKey;
+-    legs.innerHTML = (t.legs || []).map((l, i) => '<b' + (i === active ? ' class="active"' : '') + '>' + esc(l) + '</b>').join('<i>→</i>');
+-    legs.hidden = !t.legs?.length;
+-    legs.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
++    tm.legPage = Math.floor(Math.max(0, g?.active ?? 0) / 4);
++    renderLegs();
+   }
+ }
++function renderLegs() {
++  const legs = tm.packet.legs || [], active = tm.guide?.info?.active;
++  const first = tm.legPage * 4;
++  $('tmLegs').hidden = !legs.length;
++  $('tmLegItems').innerHTML = legs.slice(first, first + 4).map((leg, index) =>
++    '<b' + (first + index === active ? ' class="active" aria-current="step"' : '') + '>' + esc(leg) + '</b>').join('<i>→</i>');
++  $('tmLegPrev').disabled = first === 0;
++  $('tmLegNext').disabled = first + 4 >= legs.length;
++  $('tmLegPrev').hidden = $('tmLegNext').hidden = legs.length <= 4;
++}
++$('tmLegPrev').addEventListener('click', () => { tm.legPage -= 1; renderLegs(); });
++$('tmLegNext').addEventListener('click', () => { tm.legPage += 1; renderLegs(); });
+ afv.on('taxi:guide', (packet) => {
+   if (!tm || !packet || packet.id !== tm.packet.guide?.id) return;
+   tm.guide = packet;
+diff --git a/renderer/viewport.css b/renderer/viewport.css
+new file mode 100644
+index 0000000..49064b0
+--- /dev/null
++++ b/renderer/viewport.css
+@@ -0,0 +1,53 @@
++/* Each screen uses the available window height. Longer content is shown in pages. */
++[data-fit-off]{display:none!important}
++html,body{overflow:clip}
++.content{display:flex;flex-direction:column;min-height:0;overflow:clip}
++.tab.on{display:flex;flex-direction:column;flex:1;min-height:0}
++.content>.upd-banner,.tab>.top{flex:none}
++.tab>.top{min-height:58px;padding:8px 20px;gap:12px}
++.tab>.body{position:relative;flex:1;min-height:0;padding:12px 20px 46px;gap:10px}
++.tab>.body>*{flex:none;min-width:0;zoom:var(--fit-zoom,1)}
++.tab .card{padding:10px 12px}
++.tab .cards2,.tab .col,.tab .ops-grid{gap:10px}
++.tab .settings{max-width:none}
++.tab .settings h2{margin-bottom:4px}
++.tab .settings .check{min-height:32px}
++.tab .settings .field{margin:4px 0}
++.tab .settings .field input,.tab .settings .field select{min-height:36px}
++.fit-pager{display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px;color:var(--muted)}
++.fit-pager button{min-height:29px;font-size:12px}
++.fit-sheet-pager{position:absolute;inset:auto 20px 8px;min-height:30px}
++.fit-list-pager{margin:6px 0 0}
++.nscroll{overflow:clip;min-height:0;padding-bottom:2px}
++.nav{min-height:32px}
++.nsec{padding-top:6px}
++.side .nsearch{margin:8px 0 6px}
++.side .livecard{margin:3px 0 5px}
++@media (max-height:740px){
++  .side{padding-top:8px;padding-bottom:6px}
++  .side .sim-state,.side .fine{padding-top:4px;padding-bottom:4px}
++  .side .startfly{min-height:34px}
++  .side .nav{min-height:27px}
++  .side .nav.ico{min-height:30px}
++  .side .nsec{padding:4px 12px 2px}
++  .side .livecard{padding:6px 9px}
++}
++.strip{padding:7px 10px}
++.strip .v,.strip .cs{font-size:clamp(12px,1.3vw,19px)}
++.phases{padding:7px 9px}
++#map{display:block;height:clamp(145px,33vh,380px)}
++#liveMap{display:block;height:clamp(130px,26vh,300px)}
++#profile{height:clamp(70px,12vh,130px)}
++.tab .kp{gap:5px}
++.tab .kp>div{padding:4px 6px}
++.tab .max-head .max-avatar svg{width:36px;height:40px}
++.navlog .scroll,.navlog.all .scroll,.chat-list,.chat-online,.modal-box>#newsBody,.modal-box>.modal-scroll,.notes{
++  max-height:none;min-height:0;overflow:visible
++}
++.navlog th,.navlog td{padding:5px 8px}
++.chat-main{min-height:0}
++.chat-list .cday{margin:3px 0}
++.chat-grid{align-items:start}
++.modal-box,.brief-box,.taxi-box{overflow:visible;max-height:none;zoom:var(--fit-zoom,1)}
++#taxiMap{height:clamp(135px,49vh,540px)}
++#flightAdmin [data-paged-table]{max-height:none;overflow:visible}
+diff --git a/renderer/viewport.js b/renderer/viewport.js
+new file mode 100644
+index 0000000..db7d2d7
+--- /dev/null
++++ b/renderer/viewport.js
+@@ -0,0 +1,193 @@
++'use strict';
++
++(() => {
++  const sheets = new WeakMap();
++  const lists = new WeakMap();
++  const listSizes = {
++    '#changelog': 3, '#reports tbody': 7, '#livList': 2, '#hgFleet': 4,
++    '#achGrid': 6, '#misList': 4, '#misDaily': 3, '#carLadder': 5,
++    '#chatList': 5, '#chatOnline': 6, '#chatReports': 3, '#liveList': 4,
++    '#infoEvents': 4, '#infoAlerts': 4, '#metar': 6, '#fbList': 3,
++    '#pilot-access-list': 6, '#navlog tbody': 5, '#alerts': 3,
++    '#genList .gen-grid': 4, '#flightAdmin tbody': 6, '#hgHist tbody': 6,
++    '#briefBody': 4, '#newsBody ul': 5
++  };
++
++  function show(node, visible) {
++    node.toggleAttribute('data-fit-off', !visible);
++  }
++
++  function pager(label, onTurn) {
++    const bar = document.createElement('nav');
++    bar.className = 'fit-pager';
++    bar.setAttribute('aria-label', label);
++    const previous = document.createElement('button');
++    const next = document.createElement('button');
++    const status = document.createElement('span');
++    status.setAttribute('aria-live', 'polite');
++    for (const [button, direction, name] of [[previous, -1, 'Précédent'], [next, 1, 'Suivant']]) {
++      button.type = 'button';
++      button.className = 'btn small ghost';
++      button.textContent = name;
++      button.addEventListener('click', () => onTurn(direction));
++    }
++    bar.append(previous, status, next);
++    return {
++      bar,
++      draw(page, count, title = '') {
++        previous.disabled = page === 0;
++        next.disabled = page >= count - 1;
++        const text = (title ? title + ' · ' : '') + (page + 1) + ' / ' + count;
++        if (status.textContent !== text) status.textContent = text;
++        show(bar, count > 1);
++      }
++    };
++  }
++
++  function fitList(list, limit) {
++    const owner = list.matches('#navlog tbody, #reports tbody, #flightAdmin tbody, #hgHist tbody, #genList .gen-grid') ? list.closest('[id]') : list;
++    if (!owner) return;
++    let state = lists.get(owner);
++    if (!state) {
++      state = { page: 0 };
++      if (owner.dataset.fitStart !== undefined) {
++        state.item = Number(owner.dataset.fitStart);
++        delete owner.dataset.fitStart;
++      }
++      state.pager = pager('Pages de la liste', (direction) => {
++        state.page += direction;
++        fitList(state.list, state.limit);
++        schedule();
++      });
++      state.pager.bar.classList.add('fit-list-pager');
++      lists.set(owner, state);
++    }
++    if (state.list && state.list !== list) state.pager.bar.remove();
++    Object.assign(state, { list, limit });
++    const table = list.closest('table');
++    const anchor = table || list;
++    if (anchor.nextElementSibling !== state.pager.bar) anchor.after(state.pager.bar);
++    const items = [...list.children].filter((item) => !item.hidden && !item.classList.contains('fit-pager'));
++    const count = Math.max(1, Math.ceil(items.length / limit));
++    if (state.item !== undefined) {
++      state.page = Math.floor((state.item < 0 ? items.length - 1 : state.item) / limit);
++      delete state.item;
++    }
++    state.page = Math.min(count - 1, Math.max(0, state.page));
++    items.forEach((item, index) => show(item, Math.floor(index / limit) === state.page));
++    state.pager.draw(state.page, count);
++  }
++
++  function fitBody(body) {
++    let state = sheets.get(body);
++    if (!state) {
++      state = { page: 0 };
++      state.pager = pager('Pages de cet écran', (direction) => {
++        state.page += direction;
++        update();
++      });
++      state.pager.bar.classList.add('fit-sheet-pager');
++      body.append(state.pager.bar);
++      sheets.set(body, state);
++    }
++    const sections = [...body.children].filter((item) => item !== state.pager.bar && !item.hidden);
++    const fixed = sections.filter((item) => item.hasAttribute('data-page-fixed'));
++    const items = sections.filter((item) => !item.hasAttribute('data-page-fixed'));
++    const style = getComputedStyle(body);
++    const gap = parseFloat(style.rowGap) || 0;
++    const room = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
++    const space = room - fixed.reduce((height, item) => height + item.getBoundingClientRect().height + gap, 0);
++    for (const item of items) {
++      show(item, true);
++      item.style.removeProperty('--fit-zoom');
++    }
++    const sizes = items.map((item) => {
++      const css = getComputedStyle(item);
++      return item.getBoundingClientRect().height + parseFloat(css.marginTop) + parseFloat(css.marginBottom);
++    });
++    const pages = [[]];
++    let remaining = space;
++    items.forEach((item, index) => {
++      let page = pages.at(-1);
++      const size = sizes[index];
++      if (page.length && (item.hasAttribute('data-new-page') || size > remaining)) {
++        page = [];
++        pages.push(page);
++        remaining = space;
++      }
++      page.push(item);
++      remaining -= size + gap;
++    });
++    if (state.wanted) {
++      const found = pages.findIndex((page) => page.some((item) => item.contains(state.wanted)));
++      if (found >= 0) state.page = found;
++      delete state.wanted;
++    }
++    state.page = Math.max(0, Math.min(pages.length - 1, state.page));
++    const visible = pages[state.page];
++    items.forEach((item, index) => {
++      show(item, visible.includes(item));
++      if (visible.length === 1 && visible[0] === item && sizes[index] > space && space > 0) {
++        item.style.setProperty('--fit-zoom', Math.max(0.1, (space - 4) / sizes[index]));
++      }
++    });
++    state.pager.draw(state.page, pages.length, visible.find((item) => item.dataset.pageTitle)?.dataset.pageTitle);
++  }
++
++  function fitDialog(dialog) {
++    const box = dialog.querySelector('.modal-box');
++    if (!box) return;
++    box.style.removeProperty('--fit-zoom');
++    const size = box.getBoundingClientRect().height;
++    if (size > window.innerHeight - 24) box.style.setProperty('--fit-zoom', (window.innerHeight - 24) / size);
++  }
++
++  let pending = 0;
++  function update() {
++    pending = 0;
++    const tab = document.querySelector('.tab.on');
++    const dialogs = [...document.querySelectorAll('.modal:not([hidden])')];
++    for (const root of [tab, ...dialogs]) {
++      if (!root) continue;
++      for (const [selector, limit] of Object.entries(listSizes)) {
++        root.querySelectorAll(selector).forEach((list) => fitList(list, limit));
++      }
++    }
++    tab?.querySelectorAll(':scope > .body:not([hidden])').forEach(fitBody);
++    dialogs.forEach(fitDialog);
++  }
++
++  function schedule() {
++    if (!pending) pending = requestAnimationFrame(update);
++  }
++
++  window.trackerViewport = {
++    schedule,
++    reveal(node) {
++      const body = node.closest('.body');
++      if (body && sheets.has(body)) sheets.get(body).wanted = node;
++      schedule();
++    },
++    position(id, item) {
++      const owner = document.getElementById(id);
++      const state = lists.get(owner);
++      if (state) state.item = item;
++      else owner.dataset.fitStart = item;
++      schedule();
++    },
++    atEnd(id) {
++      const state = lists.get(document.getElementById(id));
++      return !state || state.page >= Math.ceil(state.list.children.length / state.limit) - 1;
++    }
++  };
++
++  new MutationObserver((changes) => {
++    if (changes.some(({ target, addedNodes }) =>
++      !target.closest?.('.fit-pager') && ![...addedNodes].some((node) => node.classList?.contains('fit-pager'))
++      && target.closest?.('.tab.on, .modal, .content'))) schedule();
++  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'] });
++  window.addEventListener('resize', schedule);
++  document.addEventListener('load', schedule, true);
++  document.fonts?.ready.then(schedule);
++  schedule();
++})();
+diff --git a/src/changelog.json b/src/changelog.json
+index bdc7f34..e69f8f7 100644
+--- a/src/changelog.json
++++ b/src/changelog.json
+@@ -1,4 +1,5 @@
+ [
++  {"version": "1.1.1-test.8", "date": "2026-12-14", "added": ["Pages adaptées à la hauteur de la fenêtre, avec pagination des listes et du navlog.", "Tableau de vol compact avec carte, paramètres et Max visibles ensemble."], "fixed": [], "removed": []},
+   {"version": "1.1.1-test.7", "date": "2026-12-14", "added": ["Matricule permanent sur le profil et validation des comptes Tracker par la Direction.", "Activation, suspension et réactivation des accès depuis les Réglages."], "fixed": [], "removed": []},
+   {"version": "1.1.1-test.6", "date": "2026-12-14", "added": ["Carte de roulage orientée dans le sens de l’avion, repère sur la prochaine manœuvre et retour au nord en vue d’ensemble."], "fixed": ["L’alerte de sortie du tracé attend un écart persistant et s’efface dès le retour sur le chemin."], "removed": []},
+   {"version": "1.1.1-test.5", "date": "2026-12-14", "added": ["Guidage de départ après le roulage ATC : voie actuelle, prochain virage, distance et point d’arrêt.", "Carte de roulage simplifiée avec avion directionnel, flèches sur le trajet et vue d’ensemble."], "fixed": ["Le guidage indique une carte indicative quand le trajet de l’ATC ne peut pas être reconstitué."], "removed": []},
+diff --git a/test/tracker-viewport.cjs b/test/tracker-viewport.cjs
+new file mode 100644
+index 0000000..d636650
+--- /dev/null
++++ b/test/tracker-viewport.cjs
+@@ -0,0 +1,68 @@
++'use strict';
++
++const { app, BrowserWindow } = require('electron');
++const assert = require('node:assert/strict');
++const path = require('node:path');
++
++const timeout = setTimeout(() => app.exit(1), 25000);
++app.whenReady().then(async () => {
++  const win = new BrowserWindow({
++    show: false, frame: false, useContentSize: true, width: 1100, height: 660,
++    webPreferences: { backgroundThrottling: false }
++  });
++  await win.loadFile(path.join(__dirname, '../renderer/index.html'));
++  const check = () => win.webContents.executeJavaScript(`(async () => {
++    const byId = id => document.getElementById(id);
++    const flush = async () => {
++      trackerViewport.schedule();
++      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++    };
++    const activate = async name => {
++      document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('on', tab.id === 'tab-' + name));
++      await flush();
++    };
++    const fits = element => {
++      const bounds = element.getBoundingClientRect();
++      return bounds.height > 0 && bounds.bottom <= innerHeight + 1 && bounds.right <= innerWidth + 1;
++    };
++
++    byId('pilot-access-admin').hidden = false;
++    byId('pilot-access-list').replaceChildren(...Array.from({ length: 19 }, (_, i) => {
++      const row = document.createElement('li');
++      row.textContent = 'Pilote LAT' + (101 + i);
++      return row;
++    }));
++    await activate('reglages');
++    trackerViewport.reveal(byId('pilot-access-admin'));
++    await flush();
++    const admin = byId('pilot-access-admin');
++    const before = admin.querySelector('li:not([data-fit-off])').textContent;
++    admin.querySelector('.fit-list-pager button:last-child').click();
++    await flush();
++    const after = admin.querySelector('li:not([data-fit-off])').textContent;
++    const profileFits = fits(admin) && fits(byId('btnSaveSettings'));
++    const layout = () => {
++      const content = document.querySelector('main');
++      return content.scrollHeight <= content.clientHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1;
++    };
++    const fitsSettings = layout();
++
++    byId('prep').hidden = true;
++    byId('live').hidden = false;
++    await activate('vol');
++    const dashboard = fits(byId('map')) && fits(byId('telem')) && fits(byId('maxSay')) && layout();
++    const pages = byId('live').querySelector('.fit-sheet-pager');
++    pages.querySelector('button:last-child').click();
++    await flush();
++    const flightPlan = fits(byId('profile')) && fits(byId('navlog').closest('.card')) && layout();
++    return { before, after, profileFits, fitsSettings, dashboard, flightPlan };
++  })()`);
++  const result = await check();
++  assert.deepEqual(result, {
++    before: 'Pilote LAT101', after: 'Pilote LAT107',
++    profileFits: true, fitsSettings: true, dashboard: true, flightPlan: true
++  });
++  console.log('Tracker sans défilement : tableau de vol, navlog et accès des pilotes vérifiés');
++  clearTimeout(timeout);
++  app.exit(0);
++}).catch(error => { clearTimeout(timeout); console.error(error); app.exit(1); });
