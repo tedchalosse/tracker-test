@@ -1,7 +1,7 @@
-name: Tracker Test 1.1.1-test.5
+name: Tracker Test 1.1.1-test.6
 on:
   push:
-    branches: ['test-1.1.1-test.5-r3']
+    branches: ['test-guidage-1.1.1-test.6']
 permissions:
   contents: write
 jobs:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           git apply ../max.patch
-          test "$(node -p "require('./package.json').version")" = "1.1.1-test.5"
+          test "$(node -p "require('./package.json').version")" = "1.1.1-test.6"
       - name: Installer NSIS
         shell: pwsh
         run: |
@@ -63,4 +63,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           test "$GITHUB_REPOSITORY" = "tedchalosse/tracker-test"
-          gh release create v1.1.1-test.5 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tracker 1.1.1-test.5 – Carte de roulage" --notes "Canal Test uniquement. Guidage de départ après clairance, vue simplifiée, prochain virage, distances et avertissement si le tracé est indicatif." dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.5.exe dist/latest.yml
+          gh release create v1.1.1-test.6 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tracker 1.1.1-test.6 – Guidage de roulage" --notes "Canal Test uniquement. Carte dans le sens de l’avion, repère sur le prochain virage, vue d’ensemble orientée au nord et alerte en cas d’écart persistant." dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.6.exe dist/latest.yml
