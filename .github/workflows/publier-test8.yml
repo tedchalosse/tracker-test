@@ -1,0 +1,65 @@
+name: Publier le Tracker 1.1.1-test.8 sur le canal Test
+on:
+  push:
+    branches: [publication-1.1.1-test.8]
+    paths: ['.github/workflows/publier-test8.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION_TRACKER: '1.1.1-test.8'
+      BUILD_SHA: 'd1d2f0e1274b4a06aa3a8ee4e26ead62a390ff35'
+      ARTIFACT_ID: '16820040374'
+      ARTIFACT_SHA256: 'bc2a2461602a497400fb01e15bd18104d308da02b9df93dfddd638ae76814028'
+    steps:
+      - name: Récupérer l’installateur Windows vérifié
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "/repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" > artefact.json
+          jq -e --arg sha "$BUILD_SHA" '.expired == false and .workflow_run.id == 49413256542 and .workflow_run.head_sha == $sha' artefact.json
+          gh api "/repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > tracker.zip
+          printf '%s  tracker.zip\n' "$ARTIFACT_SHA256" | sha256sum --check
+          unzip -q tracker.zip -d compilation
+          setup="LesAilesTricolores-Tracker-Setup-$VERSION_TRACKER.exe"
+          mapfile -t fichiers < <(find compilation -type f -name "$setup")
+          test "${#fichiers[@]}" -eq 1
+          cp "${fichiers[0]}" "$setup"
+          test -s "$setup"
+          sha512=$(openssl dgst -sha512 -binary "$setup" | openssl base64 -A)
+          taille=$(stat --format=%s "$setup")
+          date_utc=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          cat > latest.yml <<EOF
+          version: $VERSION_TRACKER
+          files:
+            - url: $setup
+              sha512: $sha512
+              size: $taille
+          path: $setup
+          sha512: $sha512
+          releaseDate: '$date_utc'
+          EOF
+      - name: Publier sur le canal Test
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION_TRACKER"
+          setup="LesAilesTricolores-Tracker-Setup-$VERSION_TRACKER.exe"
+          notes=$(cat <<'EOF'
+          - Matricule attribué automatiquement et contrôle des accès pilotes dans Réglages.
+          - Carte, paramètres de vol et Max réunis sur le tableau de bord. Pagination du navlog et des listes longues.
+          - Distribution sur le canal Test du Tracker.
+          EOF
+          )
+          gh release create "$tag" "$setup" latest.yml --draft --target "$BUILD_SHA" --title "Tracker $VERSION_TRACKER" --notes "$notes"
+          gh release view "$tag" --json isDraft,assets | jq -e --arg setup "$setup" '.isDraft and ([.assets[] | .name] | sort) == (["latest.yml", $setup] | sort) and ([.assets[] | select(.size <= 0)] | length) == 0'
+          gh release edit "$tag" --draft=false --latest
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/latest/download/latest.yml" -o publication.yml
+          cmp latest.yml publication.yml
