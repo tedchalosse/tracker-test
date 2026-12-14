@@ -1,10 +1,41 @@
-name: Tracker Test 1.1.1-test.6
+name: Tracker 1.1.1-test.7 – Accès des pilotes
 on:
   push:
-    branches: ['test-guidage-1.1.1-test.6']
+    branches: ['test-acces-pilotes-1.1.1-test.7']
 permissions:
-  contents: write
+  contents: read
 jobs:
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: tracker_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: air-france-virtuel/tracker
+          ref: 48717927d4559e5897f5459272787fee75927735
+          path: tracker
+          persist-credentials: false
+      - name: Vérifier les droits dans PostgreSQL
+        working-directory: tracker
+        env:
+          PGPASSWORD: tracker_ci
+        run: |
+          git apply ../max.patch
+          psql -h localhost -U postgres -f test/pilot-access-postgres.sql
   test:
     runs-on: windows-latest
     defaults:
@@ -23,11 +54,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Appliquer la correction de Max
+      - name: Appliquer les changements du Tracker
         shell: bash
         run: |
           git apply ../max.patch
-          test "$(node -p "require('./package.json').version")" = "1.1.1-test.6"
+          test "$(node -p "require('./package.json').version")" = "1.1.1-test.7"
       - name: Installer NSIS
         shell: pwsh
         run: |
@@ -57,10 +88,10 @@ jobs:
         run: npx --no-install electron test/taxi-overlay.cjs
       - name: Fabriquer l'appli et l'installateur
         run: npm run dist
-      - name: Publier uniquement dans le dépôt du canal Test
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          test "$GITHUB_REPOSITORY" = "tedchalosse/tracker-test"
-          gh release create v1.1.1-test.6 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tracker 1.1.1-test.6 – Guidage de roulage" --notes "Canal Test uniquement. Carte dans le sens de l’avion, repère sur le prochain virage, vue d’ensemble orientée au nord et alerte en cas d’écart persistant." dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.6.exe dist/latest.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tracker-1.1.1-test.7-acces-pilotes
+          path: |
+            tracker/dist/LesAilesTricolores-Tracker-Setup-1.1.1-test.7.exe
+            tracker/supabase/tracker-pilots.sql
+          if-no-files-found: error

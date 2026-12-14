@@ -1,34 +1,40 @@
 diff --git a/package-lock.json b/package-lock.json
-index 6017264027fe7125c5536374f87152e66404a499..1e930295e928fc12167f429e5d77b23c81a01f65 100644
+index 6017264027fe7125c5536374f87152e66404a499..45950b761eda2729f589a92cd53727fe646f277f 100644
 --- a/package-lock.json
 +++ b/package-lock.json
 @@ -1,12 +1,12 @@
  {
    "name": "air-france-virtuel-tracker",
 -  "version": "1.1.1-test.2",
-+  "version": "1.1.1-test.6",
++  "version": "1.1.1-test.7",
    "lockfileVersion": 3,
    "requires": true,
    "packages": {
      "": {
        "name": "air-france-virtuel-tracker",
 -      "version": "1.1.1-test.2",
-+      "version": "1.1.1-test.6",
++      "version": "1.1.1-test.7",
        "license": "UNLICENSED",
        "dependencies": {
          "@supabase/supabase-js": "^2.119.2",
 diff --git a/package.json b/package.json
-index 0687e98ef245a2bd302911706427b3f6b64e8ae1..a185a33bb8318a8ee007d68d474e2a33822f9998 100644
+index 0687e98ef245a2bd302911706427b3f6b64e8ae1..5d349e0db7726d1a1189f697350bf4015401aa5c 100644
 --- a/package.json
 +++ b/package.json
-@@ -1,6 +1,6 @@
+@@ -1,11 +1,11 @@
  {
    "name": "air-france-virtuel-tracker",
 -  "version": "1.1.1-test.2",
-+  "version": "1.1.1-test.6",
++  "version": "1.1.1-test.7",
    "description": "Tracker de vol (ACARS) Air France Virtuel pour Microsoft Flight Simulator",
    "main": "src/main.js",
    "scripts": {
+     "start": "electron .",
+-    "test": "node test/channels.js && node test/journal.js && node test/azure.js && node test/rex.js && node test/run-demo.js && node test/career.js && node test/achievements.js && node test/roulage.js && node test/ponctualite.js && node test/generateur.js && node test/horaires.js && node test/discord.js && node test/chat.js && node test/liveries.js && node test/livperso.js && node test/avions.js && node test/live.js && node test/callouts.js && node test/askmax.js && node test/ua.js && node test/sim.js && node test/pistes.js && node test/beyondatc.js && node test/paliers.js && node test/voix.js && node test/parking.js && node test/scenes.js && node test/gsx.js && node test/approches.js && node test/tod.js && node test/guidage.js",
++    "test": "node test/channels.js && node test/journal.js && node test/azure.js && node test/rex.js && node test/run-demo.js && node test/career.js && node test/achievements.js && node test/roulage.js && node test/ponctualite.js && node test/generateur.js && node test/horaires.js && node test/discord.js && node test/chat.js && node test/liveries.js && node test/livperso.js && node test/avions.js && node test/live.js && node test/callouts.js && node test/askmax.js && node test/ua.js && node test/sim.js && node test/pistes.js && node test/beyondatc.js && node test/paliers.js && node test/voix.js && node test/parking.js && node test/scenes.js && node test/gsx.js && node test/approches.js && node test/tod.js && node test/guidage.js && node --test test/pilot-access.js",
+     "dist": "electron-builder --win dir --x64 --publish never && node build-res/make-installer.js"
+   },
+   "author": "Air France Virtuel",
 diff --git a/renderer/app.js b/renderer/app.js
 index 472cbc2b2c8e8a6ca65707c2a8d21913c94bff57..276ce354c06c6cde1c182aa4bc69c532b85ae214 100644
 --- a/renderer/app.js
@@ -371,10 +377,30 @@ index 0f3e4f8c9ddc47bae2fd4a797f8b5fc6937f1e47..529b10b80bdbb2fe3c0b224bb77ffec0
      { id: 'tod', k: /\b(tod|t o d|top of descent|top de descente|debut de (la )?descente|descen(d|te)|on descend quand)/, a: (c) => {
        if (c.phase != null && c.phase >= 5) return 'Le TOD est passé, on est en descente.';
 diff --git a/renderer/index.html b/renderer/index.html
-index 8ec6e6366c863d0c272f92320e526da84370140e..5ecceb433ee3bf967d656f058fa5697db4ab0ad4 100644
+index 8ec6e6366c863d0c272f92320e526da84370140e..137ede33aeee9c03ad8f4b4b7ad7e6f250a04a38 100644
 --- a/renderer/index.html
 +++ b/renderer/index.html
-@@ -493,6 +493,7 @@
+@@ -377,6 +377,7 @@
+       <header class="top"><div><h1>Réglages</h1></div></header>
+       <div class="body">
+         <div class="card settings">
++          <p>Matricule <strong id="pilotMatricule"></strong></p>
+           <label class="field">Mon nom de pilote <input id="sPilot"></label>
+           <label class="field">Nom d’utilisateur SimBrief <input id="sSimbrief" placeholder="ton identifiant SimBrief"></label>
+           <label class="check"><input type="checkbox" id="sAnn"> Jouer les annonces à bord</label>
+@@ -406,6 +407,11 @@
+           <label class="field">Atterrissage très dur à partir de (ft/min) <input type="number" id="sHard2" min="300" max="3000" step="50"></label>
+           <div class="row"><button class="btn red" id="btnSaveSettings">Enregistrer</button><button class="btn ghost" id="btnOpenData">Ouvrir le dossier des données</button><span class="muted" id="setMsg"></span></div>
+         </div>
++        <section class="card settings" id="pilot-access-admin" hidden>
++          <div class="row between"><h2>Direction · Accès des pilotes</h2><button class="btn ghost" type="button" id="pilot-access-reload">Actualiser</button></div>
++          <p id="pilot-access-result" class="muted" role="status"></p>
++          <ul id="pilot-access-list"></ul>
++        </section>
+         <div class="card settings">
+           <h2>Voix de Max</h2>
+           <div id="voiceCard"></div>
+@@ -493,6 +499,7 @@
  <div class="modal" id="taxiModal" hidden>
    <div class="modal-box taxi-box" role="dialog" aria-labelledby="taxiTitle">
      <div class="row between"><div><div class="max-name" id="taxiTitle">Carte de roulage</div><div class="muted small" id="taxiSub"></div></div><button class="btn small ghost" id="btnTaxiClose">Fermer</button></div>
@@ -382,6 +408,159 @@ index 8ec6e6366c863d0c272f92320e526da84370140e..5ecceb433ee3bf967d656f058fa5697d
      <div class="taxi-say" id="taxiSay">Chargement du plan de l’aéroport…</div>
      <div class="taxi-map-wrap"><svg id="taxiMap" viewBox="0 0 1000 600" role="img" aria-label="Plan de l’aéroport avec le chemin de roulage"></svg></div>
      <div class="row between wrap" style="margin-top:8px"><div class="taxi-legend"><span><i style="background:#C8102E"></i>Ton chemin</span><span><i style="background:#3B4660"></i>Pistes</span><span><i style="background:#C9D2E3"></i>Taxiways</span><span><i style="background:#E0A800"></i>Point d’arrêt</span></div>
+@@ -515,5 +522,6 @@
+ <script src="askmax.js"></script>
+ <script src="achicons.js"></script>
+ <script src="app.js"></script>
++<script src="pilot-access-admin.js"></script>
+ </body>
+ </html>
+diff --git a/renderer/pilot-access-admin.js b/renderer/pilot-access-admin.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..030dacc03bc1e4013dc67be9a171a2a364e3fc43
+--- /dev/null
++++ b/renderer/pilot-access-admin.js
+@@ -0,0 +1,48 @@
++'use strict';
++
++/* global afv */
++(() => {
++  const panel = document.getElementById('pilot-access-admin');
++  const reload = document.getElementById('pilot-access-reload');
++  const result = document.getElementById('pilot-access-result');
++  const list = document.getElementById('pilot-access-list');
++  const labels = { pending: 'En attente', active: 'Actif', suspended: 'Suspendu' };
++  let busy = false;
++
++  async function load(code, active) {
++    if (busy) return;
++    busy = true;
++    reload.disabled = true;
++    for (const button of list.querySelectorAll('button')) button.disabled = true;
++    try {
++      const reply = await afv.pilotAccessManage(code, active);
++      if (!reply.ok) { result.textContent = reply.error; return; }
++      result.textContent = reply.pilots.length ? '' : 'Aucun compte pilote à gérer.';
++      list.replaceChildren(...reply.pilots.map(pilot => {
++        const entry = document.createElement('li');
++        const text = document.createElement('span');
++        text.textContent = [pilot.matricule, pilot.pseudo, labels[pilot.state]].join(' · ');
++        const button = document.createElement('button');
++        button.type = 'button';
++        button.className = 'btn small ghost';
++        button.textContent = pilot.state === 'active' ? 'Suspendre' : pilot.state === 'suspended' ? 'Réactiver' : 'Activer';
++        button.addEventListener('click', () => load(pilot.matricule, pilot.state !== 'active'));
++        entry.className = 'row between wrap';
++        entry.append(text, button);
++        return entry;
++      }));
++    } catch { result.textContent = 'Impossible de charger les accès des pilotes.'; }
++    finally {
++      busy = false;
++      reload.disabled = false;
++      for (const button of list.querySelectorAll('button')) button.disabled = false;
++    }
++  }
++
++  reload.addEventListener('click', () => load());
++  afv.pilotAccess().then(state => {
++    document.getElementById('pilotMatricule').textContent = state.matricule;
++    panel.hidden = !state.admin;
++    if (state.admin) load();
++  }).catch(() => {});
++})();
+diff --git a/renderer/pilot-access.css b/renderer/pilot-access.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..966c7c8b713e30096cdd585e1c4a5a70cb6bec50
+--- /dev/null
++++ b/renderer/pilot-access.css
+@@ -0,0 +1,14 @@
++:root {
++  font: 16px/1.5 "Segoe UI", sans-serif;
++  color: #152942;
++  background: #edf2f7;
++}
++body { margin: 0; padding: 28px; }
++main { background: white; border: 1px solid #d5dee9; border-radius: 12px; padding: 24px; }
++h1 { margin: 0; font-size: 24px; }
++.brand { color: #4a6078; margin-top: 0; }
++#access-id { font-weight: 700; }
++input, button { font: inherit; margin-top: 8px; padding: 7px 12px; border-radius: 6px; }
++input { display: block; border: 1px solid #677b91; }
++button { border: 0; color: white; background: #173d66; cursor: pointer; }
++button:disabled { opacity: .7; cursor: wait; }
+diff --git a/renderer/pilot-access.html b/renderer/pilot-access.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..a5a2d40a3486dadfef9eec0d43e74531c055e19b
+--- /dev/null
++++ b/renderer/pilot-access.html
+@@ -0,0 +1,24 @@
++<!doctype html>
++<html lang="fr">
++<head>
++  <meta charset="utf-8">
++  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
++  <title>Accès au Tracker</title>
++  <link rel="stylesheet" href="pilot-access.css">
++  <script src="pilot-access.js" defer></script>
++</head>
++<body>
++  <main>
++    <h1>Accès au Tracker</h1>
++    <p class="brand">Les Ailes Tricolores</p>
++    <p id="access-status" role="status">Vérification de ton compte pilote…</p>
++    <p id="access-id" hidden></p>
++    <form id="access-form">
++      <label id="access-name" hidden>Ton nom de pilote
++        <input id="pilot-name" maxlength="32" minlength="2" autocomplete="nickname">
++      </label>
++      <button id="access-submit" type="submit">Vérifier mon accès</button>
++    </form>
++  </main>
++</body>
++</html>
+diff --git a/renderer/pilot-access.js b/renderer/pilot-access.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e9887bb7a79e06f830c04d8cd37a5655e4a55dcd
+--- /dev/null
++++ b/renderer/pilot-access.js
+@@ -0,0 +1,36 @@
++'use strict';
++
++/* global trackerAccess */
++const form = document.getElementById('access-form');
++const submit = document.getElementById('access-submit');
++const label = document.getElementById('access-name');
++const input = document.getElementById('pilot-name');
++const id = document.getElementById('access-id');
++const status = document.getElementById('access-status');
++
++function render(state) {
++  const messages = {
++    checking: 'Vérification de ton compte pilote…',
++    active: 'Accès confirmé. Ouverture du Tracker…',
++    needsName: 'Indique ton nom pour demander ton accès à la Direction.',
++    pending: 'Ton compte attend l’activation par la Direction. Communique-lui ton matricule.',
++    suspended: 'Ton accès est suspendu. Contacte la Direction avec ton matricule.',
++    unavailable: 'Impossible de vérifier ton accès. Vérifie ta connexion Internet ou contacte la Direction.'
++  };
++  status.textContent = messages[state.status] || messages.unavailable;
++  id.hidden = !state.matricule;
++  id.textContent = state.matricule ? 'Matricule ' + state.matricule : '';
++  label.hidden = state.status !== 'needsName';
++  input.required = !label.hidden;
++  submit.textContent = label.hidden ? 'Vérifier mon accès' : 'Demander mon accès';
++}
++
++trackerAccess.onChange(render);
++trackerAccess.state().then(render);
++form.addEventListener('submit', async (event) => {
++  event.preventDefault();
++  submit.disabled = true;
++  try { render(await trackerAccess.check(label.hidden ? undefined : input.value)); }
++  catch { status.textContent = 'La vérification a échoué. Réessaie dans un instant.'; }
++  finally { submit.disabled = false; }
++});
 diff --git a/renderer/style.css b/renderer/style.css
 index 282e93d68879c85aa3d26b601ff50defb0e0a0f3..1b770a253dc8d2c8a69281143eda2ceb0acb3761 100644
 --- a/renderer/style.css
@@ -656,11 +835,12 @@ index c65c20c0165125409f6dd27457d0919884da58fa..48dbd32c8348ff01331acfb7d658523e
    }
    if (!out.via.length && !out.stand && out.kind !== 'arr' && !out.rwy) return null;
 diff --git a/src/changelog.json b/src/changelog.json
-index 1e4d975e3e4ec916e5e8441b24eaa4d07398cb15..9a571fda97d5ce8c31ffd29096ff9b101f631305 100644
+index 1e4d975e3e4ec916e5e8441b24eaa4d07398cb15..bdc7f3475070d8f7bb3e16ee0289bedc9f7da974 100644
 --- a/src/changelog.json
 +++ b/src/changelog.json
-@@ -1,4 +1,8 @@
+@@ -1,4 +1,9 @@
  [
++  {"version": "1.1.1-test.7", "date": "2026-12-14", "added": ["Matricule permanent sur le profil et validation des comptes Tracker par la Direction.", "Activation, suspension et réactivation des accès depuis les Réglages."], "fixed": [], "removed": []},
 +  {"version": "1.1.1-test.6", "date": "2026-12-14", "added": ["Carte de roulage orientée dans le sens de l’avion, repère sur la prochaine manœuvre et retour au nord en vue d’ensemble."], "fixed": ["L’alerte de sortie du tracé attend un écart persistant et s’efface dès le retour sur le chemin."], "removed": []},
 +  {"version": "1.1.1-test.5", "date": "2026-12-14", "added": ["Guidage de départ après le roulage ATC : voie actuelle, prochain virage, distance et point d’arrêt.", "Carte de roulage simplifiée avec avion directionnel, flèches sur le trajet et vue d’ensemble."], "fixed": ["Le guidage indique une carte indicative quand le trajet de l’ATC ne peut pas être reconstitué."], "removed": []},
 +  {"version": "1.1.1-test.4", "date": "2026-12-13", "added": ["Le Tracker conserve les noms composés des voies de roulage, dont LINK 28."], "removed": [], "fixed": []},
@@ -820,7 +1000,7 @@ index b8ced611e3a909880f72ac7b1a086b1d516efea3..6c2986b2d081e870bce792d662f5545d
    side() {
      const P = this.park; if (!P || P.lat == null || this.path.length < 2) return '';
 diff --git a/src/main.js b/src/main.js
-index a5a7e18b40ca6a65f7534ef503b84e2b52f2d767..05cc1d5190ea6b76c16f3a884359143aa6e8c4d8 100644
+index a5a7e18b40ca6a65f7534ef503b84e2b52f2d767..2878bdb087d47aaaabaa3b81726bd4a0e160a8c4 100644
 --- a/src/main.js
 +++ b/src/main.js
 @@ -6,6 +6,7 @@ const fs = require('fs');
@@ -904,7 +1084,239 @@ index a5a7e18b40ca6a65f7534ef503b84e2b52f2d767..05cc1d5190ea6b76c16f3a884359143a
    if (flight && flight.timer) clearInterval(flight.timer);
    if (keep) saveFlightState(true); else clearFlightState();
    if (live) live.update(null);
-@@ -723,9 +743,9 @@ app.whenReady().then(() => {
+@@ -442,7 +462,7 @@ function setupUpdater() {
+     });
+   }
+   checkUpdateNow = check;
+-  ipcMain.handle('update:channel', (_event, test) => {
++  handlePilot('update:channel', (_event, test) => {
+     if (typeof test !== 'boolean' || channels.busy(upd.state) || updInstalling || test === upd.testChannel) return upd;
+     upd.direct = channels.configure(autoUpdater, test);
+     store.testChannel = upd.testChannel = test;
+@@ -459,12 +479,35 @@ function setupUpdater() {
+ // ---------- icône près de l'horloge de Windows (zone de notification) ----------
+ let tray = null;
+ let quitting = false;
++let pilotAccess = null, accessWindow = null;
++const handlePilot = (name, handler) => ipcMain.handle(name, (event, ...args) => {
++  if (!pilotAccess?.allowed) throw new Error('Une autorisation pilote est requise.');
++  return handler(event, ...args);
++});
++const listenPilot = (name, handler) => ipcMain.on(name, (event, ...args) => {
++  if (pilotAccess?.allowed) handler(event, ...args);
++});
++function showPilotAccess() {
++  if (accessWindow && !accessWindow.isDestroyed()) {
++    if (accessWindow.isMinimized()) accessWindow.restore();
++    accessWindow.show();
++    accessWindow.focus();
++    return;
++  }
++  accessWindow = new BrowserWindow({
++    width: 520, height: 420, minWidth: 420, minHeight: 380, autoHideMenuBar: true,
++    webPreferences: { preload: path.join(__dirname, 'pilot-access-preload.js'), contextIsolation: true, sandbox: true }
++  });
++  accessWindow.on('closed', () => { accessWindow = null; });
++  accessWindow.loadFile(path.join(__dirname, '..', 'renderer', 'pilot-access.html'));
++}
+ let chatUpdate = () => {};
+ let chatRef = null; // chat Supabase, pour les messages Discord de la compagnie
+ let live = null; // pilotes en vol (positions partagées entre pilotes de la compagnie)
+ let trayState = { flying: false, callsign: '', route: '', phase: '', remaining: '', alt: '', aircraft: '', startedAt: 0, grade: '', plan: false, compact: false };
+ app.on('before-quit', () => { quitting = true; });
+ function showMain(tab, action) {
++  if (!pilotAccess?.allowed) { if (pilotAccess) showPilotAccess(); return; }
+   if (!win || win.isDestroyed()) createWindow();
+   if (win.isMinimized()) win.restore();
+   win.show(); win.focus();
+@@ -532,7 +575,7 @@ function createTray() {
+ const discordMod = require('./discord');
+ const discord = new discordMod.DiscordPresence({ log: (m) => console.log(m) });
+ const discordCfg = () => (careerData && careerData.get('discord.json').data) || {};
+-function discordApply() { discord.configure(discordCfg().clientId, store.settings.discord); discordUpdate(); }
++function discordApply() { discord.configure(discordCfg().clientId, !!pilotAccess?.allowed && store.settings.discord); discordUpdate(); }
+ let discordLast = '';
+ function discordUpdate() {
+   if (!discord.enabled) return;
+@@ -565,7 +608,12 @@ function createWindow(hidden) {
+     }
+   });
+   // fermer la fenêtre principale ferme aussi le panneau compact
+-  win.on('closed', () => { win = null; for (const w of BrowserWindow.getAllWindows()) w.close(); });
++  const mainWindow = win;
++  win.on('closed', () => {
++    if (win !== mainWindow) return;
++    win = null;
++    for (const w of BrowserWindow.getAllWindows()) if (w !== accessWindow) w.close();
++  });
+   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+ }
+ 
+@@ -574,14 +622,13 @@ else app.on('second-instance', () => showMain());
+ 
+ app.whenReady().then(() => {
+   loadStore();
+-  restoreFlightState();
+   checkPendingUpdate();
+   refreshFleet();
+ 
+   // ---------- carrière ----------
+   careerData = new career.CareerData(path.join(dataDir(), 'carriere'));
+-  ipcMain.handle('career:get', () => careerState());
+-  ipcMain.handle('career:accept', (_e, id) => {
++  handlePilot('career:get', () => careerState());
++  handlePilot('career:accept', (_e, id) => {
+     const m = careerState().missions.find((x) => x.id === id);
+     if (!m || m.locked) return careerState();
+     if (!store.career.accepted.includes(id)) store.career.accepted.push(id);
+@@ -589,15 +636,15 @@ app.whenReady().then(() => {
+     saveStore();
+     return careerState();
+   });
+-  ipcMain.handle('career:drop', (_e, id) => {
++  handlePilot('career:drop', (_e, id) => {
+     store.career.accepted = store.career.accepted.filter((x) => x !== id);
+     if (store.career.active === id) store.career.active = null;
+     saveStore();
+     return careerState();
+   });
+-  ipcMain.handle('career:active', (_e, id) => { store.career.active = id || null; saveStore(); return careerState(); });
+-  ipcMain.handle('infos:get', () => careerData.get('infos.json'));
+-  ipcMain.handle('metar:get', async (_e, ids) => {
++  handlePilot('career:active', (_e, id) => { store.career.active = id || null; saveStore(); return careerState(); });
++  handlePilot('infos:get', () => careerData.get('infos.json'));
++  handlePilot('metar:get', async (_e, ids) => {
+     const list = [...new Set((ids || []).filter((x) => /^[A-Z]{4}$/.test(x)))].slice(0, 8);
+     if (!list.length) return [];
+     try {
+@@ -613,6 +660,8 @@ app.whenReady().then(() => {
+   const { Chat } = require('./chat');
+   const chat = new Chat(dataDir());
+   chatRef = chat;
++  const { PilotAccess } = require('./pilot-access');
++  pilotAccess = new PilotAccess(chat);
+   const chatProfile = () => {
+     let grade = ''; try { grade = careerState().gradeName || ''; } catch (e) { /* rien */ }
+     chat.setProfile({ pseudo: store.settings.pilot || '', grade, flight: trayState.flying ? [trayState.callsign, trayState.route].filter(Boolean).join(' · ') : '' });
+@@ -621,7 +670,7 @@ app.whenReady().then(() => {
+   live = new Live(chat);
+   live.setShare(store.settings.liveShare !== false);
+   live.on('list', (l) => send('live:list', l));
+-  const liveStart = () => { if ((store.settings.pilot || '').trim().length >= 2 && chatCfgOk()) live.start(); };
++  const liveStart = () => { if (pilotAccess.allowed && (store.settings.pilot || '').trim().length >= 2 && chatCfgOk()) live.start(); };
+   setInterval(() => { if (live.ready) live.sync(); }, 30000); // retire les vols sans nouvelles
+   chatUpdate = () => { chatProfile(); live.setShare(store.settings.liveShare !== false); liveStart(); if (chat.state === 'nopseudo' && (store.settings.pilot || '').trim().length >= 2) chat.start(); };
+   chat.on('status', (st) => send('chat:status', st));
+@@ -630,30 +679,52 @@ app.whenReady().then(() => {
+   chat.on('removed', (id) => send('chat:removed', id));
+   const chatCfg = () => Object.assign({ rules: '' }, careerData.get('chat.json').data || {});
+   const chatCfgOk = () => !!chat.cfg;
+-  const chatInit = () => { chat.configure(chatCfg()); chatProfile(); if (store.settings.chat !== false) chat.start(); liveStart(); };
+-  chatInit();
+-  careerData.refresh('chat.json').then(chatInit);
+-  ipcMain.handle('live:get', () => { liveStart(); return live.status(); });
+-  ipcMain.handle('chat:get', () => ({ status: chat.status(), messages: chat.visible(), rules: chatCfg().rules || '' }));
+-  ipcMain.handle('chat:start', () => { chatProfile(); return chat.start(); });
+-  ipcMain.handle('chat:send', (_e, t) => chat.send(String(t || '')));
+-  ipcMain.handle('chat:report', (_e, id, why) => chat.report(+id, String(why || '')));
+-  ipcMain.handle('chat:hide', (_e, id) => chat.hide(+id));
+-  ipcMain.handle('chat:ban', (_e, uid) => chat.ban(String(uid || '')));
+-  ipcMain.handle('chat:reports', () => chat.reports());
++  const startCommunity = () => { if (pilotAccess.allowed && store.settings.chat !== false) chat.start(); liveStart(); };
++  const chatInit = () => {
++    const old = chat.cfg;
++    chat.configure(chatCfg());
++    chatProfile();
++    if (old && old !== chat.cfg) pilotAccess.setState('checking');
++    return pilotAccess.check();
++  };
++  const allowAccessWindow = event => {
++    if (!accessWindow || event.sender !== accessWindow.webContents) throw new Error('Fenêtre d’accès requise.');
++  };
++  ipcMain.handle('tracker-access:state', event => { allowAccessWindow(event); return pilotAccess.state; });
++  ipcMain.handle('tracker-access:check', (event, name) => {
++    allowAccessWindow(event);
++    if (pilotAccess.state.status === 'needsName' && typeof name === 'string') {
++      const pseudo = name.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 32);
++      if (pseudo.length < 2) return pilotAccess.state;
++      store.settings.pilot = pseudo;
++      saveStore();
++      chatProfile();
++    }
++    return pilotAccess.check();
++  });
++  handlePilot('tracker-access:mine', () => pilotAccess.state);
++  handlePilot('tracker-access:manage', (_event, code, active) => pilotAccess.manage(code, active));
++  handlePilot('live:get', () => { liveStart(); return live.status(); });
++  handlePilot('chat:get', () => ({ status: chat.status(), messages: chat.visible(), rules: chatCfg().rules || '' }));
++  handlePilot('chat:start', () => { chatProfile(); return chat.start(); });
++  handlePilot('chat:send', (_e, t) => chat.send(String(t || '')));
++  handlePilot('chat:report', (_e, id, why) => chat.report(+id, String(why || '')));
++  handlePilot('chat:hide', (_e, id) => chat.hide(+id));
++  handlePilot('chat:ban', (_e, uid) => chat.ban(String(uid || '')));
++  handlePilot('chat:reports', () => chat.reports());
+   // avions de la compagnie (réservation partagée entre pilotes)
+-  ipcMain.handle('fleet:bookings', () => { chatProfile(); return chat.aircraftList(); });
+-  ipcMain.handle('fleet:take', (_e, reg, until) => { chatProfile(); return chat.aircraftTake(String(reg || ''), +until || 0); });
+-  ipcMain.handle('hangar:get', () => { chatProfile(); return chat.hangarGet(); });
+-  ipcMain.handle('hangar:finish', (_e, o) => { chatProfile(); return chat.finishFlight(o || {}); });
+-  ipcMain.handle('hangar:admin', (_e, a, reg, v, t) => { chatProfile(); return chat.hangarAdmin(String(a || ''), String(reg || ''), v, t); });
+-  ipcMain.handle('fleet:release', (_e, reg, maint) => { chatProfile(); return chat.aircraftRelease(String(reg || ''), +maint || 0); });
++  handlePilot('fleet:bookings', () => { chatProfile(); return chat.aircraftList(); });
++  handlePilot('fleet:take', (_e, reg, until) => { chatProfile(); return chat.aircraftTake(String(reg || ''), +until || 0); });
++  handlePilot('hangar:get', () => { chatProfile(); return chat.hangarGet(); });
++  handlePilot('hangar:finish', (_e, o) => { chatProfile(); return chat.finishFlight(o || {}); });
++  handlePilot('hangar:admin', (_e, a, reg, v, t) => { chatProfile(); return chat.hangarAdmin(String(a || ''), String(reg || ''), v, t); });
++  handlePilot('fleet:release', (_e, reg, maint) => { chatProfile(); return chat.aircraftRelease(String(reg || ''), +maint || 0); });
+   Promise.all([careerData.refresh('missions.json'), careerData.refresh('infos.json')])
+     .then(() => { send('career:changed', careerState()); send('infos:changed', careerData.get('infos.json')); });
+ 
+   // ---------- panneau compact (second écran) ----------
+   let compact = null;
+-  ipcMain.handle('compact:open', () => {
++  handlePilot('compact:open', () => {
+     if (compact && !compact.isDestroyed()) { compact.show(); compact.focus(); return true; }
+     compact = new BrowserWindow({
+       width: 400, height: 840, minWidth: 340, minHeight: 560, alwaysOnTop: true,
+@@ -667,9 +738,9 @@ app.whenReady().then(() => {
+     send('compact:state', true);
+     return true;
+   });
+-  ipcMain.handle('compact:close', () => { if (compact && !compact.isDestroyed()) compact.close(); return true; });
+-  ipcMain.handle('compact:pin', (_e, on) => { if (compact && !compact.isDestroyed()) compact.setAlwaysOnTop(!!on); return !!on; });
+-  ipcMain.on('compact:push', (_e, d) => { if (compact && !compact.isDestroyed()) compact.webContents.send('compact:data', d); });
++  handlePilot('compact:close', () => { if (compact && !compact.isDestroyed()) compact.close(); return true; });
++  handlePilot('compact:pin', (_e, on) => { if (compact && !compact.isDestroyed()) compact.setAlwaysOnTop(!!on); return !!on; });
++  listenPilot('compact:push', (_e, d) => { if (compact && !compact.isDestroyed()) compact.webContents.send('compact:data', d); });
+ 
+   // ---------- Max par-dessus le simulateur : le copilote dessiné, sans fenêtre (fond transparent, clics qui traversent) ----------
+   let maxWin = null;
+@@ -681,13 +752,13 @@ app.whenReady().then(() => {
+     return { x: Math.round(Math.min(Math.max(x, wa.x), wa.x + wa.width - MAXW)), y: Math.round(Math.min(Math.max(y, wa.y), wa.y + wa.height - MAXH)) };
+   }
+   // « Remettre Max en place » : en bas à droite de l'écran principal
+-  ipcMain.handle('max:reset', () => {
++  handlePilot('max:reset', () => {
+     const { screen } = require('electron'); const wa = screen.getPrimaryDisplay().workArea;
+     store.settings.maxPos = null; saveStore();
+     if (maxWin && !maxWin.isDestroyed()) { maxWin.setBounds({ x: wa.x + wa.width - MAXW - 8, y: wa.y + wa.height - MAXH - 8, width: MAXW, height: MAXH }); maxWin.showInactive(); }
+     return true;
+   });
+-  ipcMain.handle('max:open', () => {
++  handlePilot('max:open', () => {
+     if (maxWin && !maxWin.isDestroyed()) { maxWin.showInactive(); return true; }
+     const { screen } = require('electron');
+     const wa = screen.getPrimaryDisplay().workArea;
+@@ -713,7 +784,7 @@ app.whenReady().then(() => {
+     send('max:state', true);
+     return true;
+   });
+-  ipcMain.handle('max:close', () => { if (maxWin && !maxWin.isDestroyed()) maxWin.close(); return true; });
++  handlePilot('max:close', () => { if (maxWin && !maxWin.isDestroyed()) maxWin.close(); return true; });
+   // carte de roulage : dans sa propre fenêtre (déplaçable et redimensionnable, séparée du petit Max)
+   let taxiWin = null, taxiLast = null;
+   function taxiUpdate(t) {
+@@ -723,9 +794,9 @@ app.whenReady().then(() => {
      const { screen } = require('electron');
      const wa = screen.getPrimaryDisplay().workArea, p = store.settings.taxiPos || {};
      const inside = p.x != null && screen.getAllDisplays().some((d) => p.x >= d.bounds.x - 50 && p.x < d.bounds.x + d.bounds.width - 50 && p.y >= d.bounds.y - 10 && p.y < d.bounds.y + d.bounds.height - 50);
@@ -916,20 +1328,44 @@ index a5a7e18b40ca6a65f7534ef503b84e2b52f2d767..05cc1d5190ea6b76c16f3a884359143a
        frame: false, resizable: true, alwaysOnTop: true, show: false, skipTaskbar: true, title: 'Carte de roulage',
        icon: path.join(__dirname, '..', 'renderer', 'assets', 'icon.png'),
        webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
-@@ -739,7 +759,10 @@ app.whenReady().then(() => {
+@@ -739,8 +810,11 @@ app.whenReady().then(() => {
      taxiWin.on('moved', savePos); taxiWin.on('resized', savePos);
      taxiWin.on('closed', () => { taxiWin = null; });
    }
 -  taxiGuideOut = (g) => { if (taxiWin && !taxiWin.isDestroyed()) taxiWin.webContents.send('taxi:guide', g || null); };
+-  ipcMain.on('max:push', (_e, d) => {
 +  taxiGuideOut = (g) => {
 +    send('taxi:guide', g);
 +    if (taxiWin && !taxiWin.isDestroyed()) taxiWin.webContents.send('taxi:guide', g);
 +  };
-   ipcMain.on('max:push', (_e, d) => {
++  listenPilot('max:push', (_e, d) => {
      try { taxiUpdate(d && d.taxi); } catch (e) { /* rien */ }
      if (maxWin && !maxWin.isDestroyed()) maxWin.webContents.send('max:data', Object.assign({}, d, { taxi: null })); // la carte n'est plus collée à Max
-@@ -792,7 +815,10 @@ app.whenReady().then(() => {
-   ipcMain.on('max:action', (_e, a) => {
+   });
+@@ -773,14 +847,14 @@ app.whenReady().then(() => {
+     win.on('moved', savePos); win.on('resized', savePos);
+     win.on('closed', () => { detWins[kind] = null; send('brief:closed', kind); });
+   }
+-  ipcMain.on('brief:open', (_e, kind) => openBrief(kind));
+-  ipcMain.on('brief:push', (_e, d) => {
++  listenPilot('brief:open', (_e, kind) => openBrief(kind));
++  listenPilot('brief:push', (_e, d) => {
+     if (!d || typeof d.html !== 'string') return;
+     const kind = detKind(d.kind), win = detWins[kind];
+     detLast[kind] = { sub: String(d.sub || '').slice(0, 200), html: d.html.slice(0, 200000), talking: !!d.talking };
+     if (win && !win.isDestroyed()) win.webContents.send('brief:data', detLast[kind]);
+   });
+-  ipcMain.on('brief:action', (_e, a) => {
++  listenPilot('brief:action', (_e, a) => {
+     if (!a) return;
+     const kind = detKind(a.kind), win = detWins[kind];
+     if (!win || win.isDestroyed()) return;
+@@ -789,10 +863,13 @@ app.whenReady().then(() => {
+     if (a.type === 'listen' && kind === 'brief') send('brief:listen', true);
+     if (a.type === 'opacity') win.setOpacity(Math.max(0.4, Math.min(1, +a.v || 1)));
+   });
+-  ipcMain.on('max:action', (_e, a) => {
++  listenPilot('max:action', (_e, a) => {
      if (!a || typeof a.type !== 'string') return;
      if (a.type === 'close') { if (maxWin && !maxWin.isDestroyed()) maxWin.close(); return; }
 -    if (a.type === 'taxiReady') { if (taxiWin && !taxiWin.isDestroyed() && taxiLast) taxiWin.webContents.send('taxi:data', taxiLast); return; }
@@ -940,18 +1376,185 @@ index a5a7e18b40ca6a65f7534ef503b84e2b52f2d767..05cc1d5190ea6b76c16f3a884359143a
      if (a.type === 'taxiOpacity') { if (taxiWin && !taxiWin.isDestroyed()) taxiWin.setOpacity(Math.max(0.4, Math.min(1, +a.v || 1))); return; }
      // souris sur le copilote, ses bulles ou la carte : la fenêtre prend les clics ; ailleurs, ils passent au simulateur
      if (a.type === 'mouse' && maxWin && !maxWin.isDestroyed()) { maxWin.setIgnoreMouseEvents(!a.on, { forward: true }); return; }
-@@ -1108,7 +1134,10 @@ app.whenReady().then(() => {
-   ipcMain.handle('app:show', () => { showMain(); return true; });
+@@ -811,7 +888,7 @@ app.whenReady().then(() => {
+ 
+   // ---------- radar météo (RainViewer, dernière image disponible) ----------
+   let radarCache = null;
+-  ipcMain.handle('radar:get', async () => {
++  handlePilot('radar:get', async () => {
+     if (radarCache && Date.now() - radarCache.at < 5 * 60 * 1000) return radarCache.data;
+     try {
+       const r = await fetch('https://api.rainviewer.com/public/weather-maps.json', { signal: AbortSignal.timeout(8000) });
+@@ -843,11 +920,11 @@ app.whenReady().then(() => {
+     return { day: lat.dayKey(now), flights: lat.dayFlights(p.list, now), mine: myDay.get(now), airports: lat.BUNDLED.airports,
+       source: { name: p.source === 'serveur' ? 'programme de la compagnie' : 'programme intégré au tracker', generatedAt: p.at || now }, admin: !!p.admin, error: p.error || '' };
+   }
+-  ipcMain.handle('planning:get', (_e, refresh) => companyDay(!!refresh));
+-  ipcMain.handle('planning:toggle', async (_e, key) => { myDay.toggle(String(key || ''), Date.now()); return companyDay(false); });
++  handlePilot('planning:get', (_e, refresh) => companyDay(!!refresh));
++  handlePilot('planning:toggle', async (_e, key) => { myDay.toggle(String(key || ''), Date.now()); return companyDay(false); });
+   // direction : ajouter / modifier / retirer un vol du programme
+-  ipcMain.handle('flights:rows', async () => { const p = await program(true); return { admin: !!p.admin, rows: p.rows || [], source: p.source, error: p.error || '' }; });
+-  ipcMain.handle('flights:save', async (_e, f) => { const r = await chat.flightSave(f || {}); if (r.ok) await program(true); return r; });
++  handlePilot('flights:rows', async () => { const p = await program(true); return { admin: !!p.admin, rows: p.rows || [], source: p.source, error: p.error || '' }; });
++  handlePilot('flights:save', async (_e, f) => { const r = await chat.flightSave(f || {}); if (r.ok) await program(true); return r; });
+   // statistiques de la compagnie : chaque vol terminé part dans le journal commun (file d'attente si pas de réseau)
+   let logBusy = false;
+   async function flushLog() {
+@@ -870,7 +947,7 @@ app.whenReady().then(() => {
+   };
+   setTimeout(flushLog, 20000);
+   setInterval(flushLog, 15 * 60 * 1000);
+-  ipcMain.handle('stats:get', async () => { chatProfile(); flushLog(); return chat.companyStats(); });
++  handlePilot('stats:get', async () => { chatProfile(); flushLog(); return chat.companyStats(); });
+ 
+   // générateur de vols du Planning du jour
+   // Discord : la rotation du jour de chaque avion de la compagnie (court ou moyen-courrier selon l'avion et le jour),
+@@ -878,7 +955,7 @@ app.whenReady().then(() => {
+   let genShown = null;
+   const CAT_NAME = { court: 'Court-courrier', moyen: 'Moyen-courrier', long: 'Long-courrier' };
+   const shown = (_o, r) => r;
+-  ipcMain.handle('gen:fleet', (_e, list) => {
++  handlePilot('gen:fleet', (_e, list) => {
+     const ok = (x) => x && /^[A-Z0-9-]{3,10}$/.test(String(x.reg || '')) && CAT_NAME[x.cat] && /^[A-Z0-9]{3,4}$/.test(String(x.from || ''));
+     store.genFleet = (Array.isArray(list) ? list : []).filter(ok).slice(0, 12).map((x) => ({ reg: x.reg, type: String(x.type || 'A320').slice(0, 6), cat: x.cat, from: x.from, seed: Number.isInteger(x.seed) ? x.seed : 0 }));
+     saveStore(); regenShown(); return true;
+@@ -902,23 +979,23 @@ app.whenReady().then(() => {
+     } catch (e) { /* rien : la liste reste celle d'avant */ }
+   }
+   setInterval(regenShown, 60 * 60 * 1000); // toutes les heures (et au changement de jour, nouvelles catégories)
+-  ipcMain.handle('gen:flights', async (_e, o) => { const p = await program(false); return shown(o, generateur.generate(Object.assign({}, o || {}, { now: Date.now(), program: p.list, airports: lat.BUNDLED.airports, recent: recentRoutes(3), hub: myHub() })), 'vol'); });
+-  ipcMain.handle('gen:day', async (_e, o) => { const p = await program(false); return shown(o, generateur.day(Object.assign({}, o || {}, { now: Date.now(), program: p.list, airports: lat.BUNDLED.airports, recent: recentRoutes(3), hub: myHub() })), 'jour'); });
++  handlePilot('gen:flights', async (_e, o) => { const p = await program(false); return shown(o, generateur.generate(Object.assign({}, o || {}, { now: Date.now(), program: p.list, airports: lat.BUNDLED.airports, recent: recentRoutes(3), hub: myHub() })), 'vol'); });
++  handlePilot('gen:day', async (_e, o) => { const p = await program(false); return shown(o, generateur.day(Object.assign({}, o || {}, { now: Date.now(), program: p.list, airports: lat.BUNDLED.airports, recent: recentRoutes(3), hub: myHub() })), 'jour'); });
+   // date locale du PC (AAAA-MM-JJ)
+   const localDate = (t) => { const d = t ? new Date(t) : new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+-  ipcMain.handle('scenes:status', () => {
++  handlePilot('scenes:status', () => {
+     const community = scenes.communityDir();
+     return { community, libs: community ? scenes.libraries(community, store.settings.scenesLib || []) : [], linked: (store.sceneLinks || []).map((l) => ({ icao: l.icao, name: l.name })) };
+   });
+   // vérification des conflits pour les aéroports de la journée (ou du vol) en cours
+-  ipcMain.handle('scenes:check', () => {
++  handlePilot('scenes:check', () => {
+     const root = scenes.packagesRoot();
+     if (!root) return { error: 'Je ne trouve pas le dossier des paquets de MSFS 2024.' };
+     const icaos = store.genDay ? store.genDay.flatMap((f) => [f.from, f.to]) : store.genFlight ? [store.genFlight.from, store.genFlight.to] : [];
+     if (!icaos.length) return { error: 'Choisis d’abord une journée ou un vol : je vérifie les scènes de ses aéroports.' };
+     return { conflicts: scenes.conflicts(icaos, root), icaos: [...new Set(icaos)] };
+   });
+-  ipcMain.handle('scenes:chooseLib', async () => {
++  handlePilot('scenes:chooseLib', async () => {
+     const r = await dialog.showOpenDialog(win, { title: 'Dossier de ta bibliothèque de scènes (celle d’Addons Linker)', properties: ['openDirectory'] });
+     if (r.canceled || !r.filePaths[0]) return null;
+     store.settings.scenesLib = [...new Set([...(store.settings.scenesLib || []), r.filePaths[0]])];
+@@ -926,7 +1003,7 @@ app.whenReady().then(() => {
+     if (store.genDay) scenesApply(store.genDay.flatMap((f) => [f.from, f.to])); else if (store.genFlight && !store.genFlight.doneAt) scenesApply([store.genFlight.from, store.genFlight.to]);
+     return store.settings.scenesLib;
+   });
+-  ipcMain.handle('gen:get', () => ({ flight: store.genFlight || null, day: store.genDay || null, airports: lat.BUNDLED.airports, hub: myHub(), hubName: (hubs.byIcao(myHub()) || {}).short || myHub(),
++  handlePilot('gen:get', () => ({ flight: store.genFlight || null, day: store.genDay || null, airports: lat.BUNDLED.airports, hub: myHub(), hubName: (hubs.byIcao(myHub()) || {}).short || myHub(),
+     dayDate: store.genDayDate || (store.genDay && store.genFlight && store.genFlight.pickedAt ? localDate(store.genFlight.pickedAt) : null), today: localDate() }));
+   // « Ma journée » sur Discord (#planning-du-jour) : les vols qui restent à faire, envoyés quand la journée change
+   // ce qui s'affiche : les rotations du jour de chaque avion, une par catégorie (la journée choisie remplace celle de sa catégorie)
+@@ -960,7 +1037,7 @@ app.whenReady().then(() => {
+   onDayChanged = discordDayPush;
+   setTimeout(async () => { if (!genShown) await regenShown(); discordDayPush(); }, 15000); // au lancement : la liste Discord reprend la journée en cours (ou la dernière catégorie choisie)
+   // journée complète : tous les vols sont gardés, le premier devient le vol en cours
+-  ipcMain.handle('gen:pickDay', (_e, legs) => {
++  handlePilot('gen:pickDay', (_e, legs) => {
+     const k = ['key', 'number', 'from', 'to', 'fromName', 'toName', 'distKm', 'cat', 'type', 'model', 'blockMin', 'depEst', 'arrEst', 'dep', 'block', 'reg', 'toHub'];
+     store.genDay = Array.isArray(legs) && legs.length ? legs.slice(0, 8).map((f) => Object.fromEntries(k.map((x) => [x, f[x]]))) : null;
+     store.genFlight = store.genDay ? Object.assign({}, store.genDay[0], { pickedAt: Date.now() }) : null;
+@@ -970,7 +1047,7 @@ app.whenReady().then(() => {
+     discordDayPush();
+     return { flight: store.genFlight, day: store.genDay, dayDate: store.genDayDate };
+   });
+-  ipcMain.handle('gen:pick', (_e, f) => {
++  handlePilot('gen:pick', (_e, f) => {
+     if (f && typeof f === 'object') {
+       const k = ['key', 'number', 'from', 'to', 'fromName', 'toName', 'distKm', 'cat', 'type', 'model', 'blockMin', 'depEst', 'arrEst', 'dep', 'block', 'reg', 'toHub'];
+       store.genFlight = Object.assign(Object.fromEntries(k.map((x) => [x, f[x]])), { pickedAt: Date.now() });
+@@ -983,7 +1060,7 @@ app.whenReady().then(() => {
+   });
+ 
+   // carnet de vol imprimable (PDF)
+-  ipcMain.handle('logbook:pdf', async () => {
++  handlePilot('logbook:pdf', async () => {
+     const reports = allReports().filter((r) => r.mode !== 'demo');
+     let grade = ''; try { grade = careerState().gradeName || ''; } catch (e) { /* rien */ }
+     let logo = ''; try { logo = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '..', 'renderer', 'assets', 'icon.png')).toString('base64'); } catch (e) { /* sans logo */ }
+@@ -1007,20 +1084,20 @@ app.whenReady().then(() => {
+     } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+     finally { try { pw.destroy(); } catch (e) { /* rien */ } try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } }
+   });
+-  ipcMain.handle('flights:remove', async (_e, n) => { const r = await chat.flightRemove(String(n || '')); if (r.ok) await program(true); return r; });
++  handlePilot('flights:remove', async (_e, n) => { const r = await chat.flightRemove(String(n || '')); if (r.ok) await program(true); return r; });
+ 
+   // ---------- voix de Max ----------
+   const voice = new MaxVoice(path.join(dataDir(), 'voix'));
+   voice.on('status', (s) => send('voice:status', s));
+   // Ancienne voix (Kokoro) installée : la nouvelle voix de Max (Pierre 25 ans) s'installe toute seule à sa place
+   try { if (!voice.status().installed && fs.existsSync(path.join(dataDir(), 'voix', 'kokoro-v1.0.onnx'))) setTimeout(() => voice.download(), 8000); } catch (e) { /* rien */ }
+-  ipcMain.handle('voice:status', () => voice.status());
+-  ipcMain.handle('voice:download', () => voice.download());
++  handlePilot('voice:status', () => voice.status());
++  handlePilot('voice:download', () => voice.download());
+   // La voix tourne dans son propre processus, fermé après 3 minutes sans parler : la mémoire est rendue à Windows.
+   const voiceProc = new Proc(path.join(__dirname, 'voice-worker.js'), [path.join(dataDir(), 'voix')], 3 * 60000, 'Voix de Max');
+   // voix Azure (si une clé est réglée), sinon la voix installée sur le PC
+   let azureVoice = null, azureFail = '';
+-  ipcMain.handle('voice:speak', async (_e, text, force) => {
++  handlePilot('voice:speak', async (_e, text, force) => {
+     if (!force && !store.settings.maxVoice) return null;
+     const st = store.settings;
+     if (st.azureKey && st.voiceEngine !== 'piper') {
+@@ -1043,8 +1120,8 @@ app.whenReady().then(() => {
+       return force ? { error: msg } : null; // l'essai « Écouter Max » affiche la cause
+     }
+   });
+-  ipcMain.handle('voice:preload', () => { if (store.settings.maxVoice && voice.status().installed) voiceProc.post({ warm: true }); return true; });
+-  ipcMain.handle('voice:remove', () => { voiceProc.stop(); return voice.remove(); });
++  handlePilot('voice:preload', () => { if (store.settings.maxVoice && voice.status().installed) voiceProc.post({ warm: true }); return true; });
++  handlePilot('voice:remove', () => { voiceProc.stop(); return voice.remove(); });
+ 
+   // ---------- pistes en service (trafic réel, NOTAM, vent) ----------
+   const pistes = new Pistes(path.join(dataDir(), 'pistes'), (u, o) => require('electron').net.fetch(u, o));
+@@ -1065,7 +1142,7 @@ app.whenReady().then(() => {
+       return list;
+     } catch (e) { return c ? c.list : null; }
+   };
+-  ipcMain.handle('pistes:get', async (_e, plan, force) => {
++  handlePilot('pistes:get', async (_e, plan, force) => {
+     if (!plan || !plan.origin || !plan.destination) return null;
+     const one = async (ap, metar, kind) => {
+       const key = ap.icao + kind;
+@@ -1079,7 +1156,7 @@ app.whenReady().then(() => {
+   });
+ 
+   // Pistes fermées par NOTAM au départ, à l'arrivée et au dégagement : NOTAM réels (FAA), sinon ceux du dossier SimBrief
+-  ipcMain.handle('notams:closed', async (_e, plan) => {
++  handlePilot('notams:closed', async (_e, plan) => {
+     if (!plan || !plan.origin) return null;
+     let csv = null; try { csv = await pistes.base(); } catch (e) { csv = null; }
+     const { runwayEnds: ends, closedList } = require('./pistes');
+@@ -1105,10 +1182,13 @@ app.whenReady().then(() => {
+     const go = (a, n) => roulage.airport(a.icao, +a.lat, +a.lon).catch(() => { if (n < 20 && flight === fl && fl) setTimeout(() => go(a, n + 1), 180000); });
+     aps.forEach((a, i) => setTimeout(() => go(a, 1), 2000 + i * 5000));
+   };
+-  ipcMain.handle('app:show', () => { showMain(); return true; });
++  handlePilot('app:show', () => { showMain(); return true; });
    // ap : { icao, lat, lon } ; rwy : piste de départ (ex. 27L) ; pos : position de l'avion (facultative)
    // opts.to = 'park' : roulage à l'arrivée jusqu'au parking (opts.park = place demandée, ex. « F23 »)
+-  ipcMain.handle('roulage:get', async (_e, ap, rwy, pos, opts) => {
 +  let taxiRequest = 0;
-   ipcMain.handle('roulage:get', async (_e, ap, rwy, pos, opts) => {
++  handlePilot('roulage:get', async (_e, ap, rwy, pos, opts) => {
 +    const request = ++taxiRequest;
 +    const guide = (...args) => request === taxiRequest ? startTaxiGuide(...args) : null;
      try {
        if (!ap || !ap.icao) return { ok: false, error: 'Charge d’abord ton plan SimBrief.' };
        const data = await roulage.airport(ap.icao, +ap.lat, +ap.lon);
-@@ -1121,8 +1150,7 @@ app.whenReady().then(() => {
+@@ -1121,8 +1201,7 @@ app.whenReady().then(() => {
            if (!pos || !isFinite(pos.lat)) return Object.assign(base, { route: null, say: 'Le contrôle te donne : via ' + opts.atc.via.join(', ') + ' jusqu’' + (opts.atc.stand ? 'au ' + (opts.atc.gate ? 'gate ' : 'stand ') + opts.atc.stand : 'à ta place') + '.' });
            const r = roulageMod.routeVia(data, pos, { via: opts.atc.via, crossings: opts.atc.crossings, park: park || null });
            if (r.ok && !park && opts.atc.stand) r.park = { ref: opts.atc.stand, gate: !!opts.atc.gate };
@@ -961,7 +1564,7 @@ index a5a7e18b40ca6a65f7534ef503b84e2b52f2d767..05cc1d5190ea6b76c16f3a884359143a
          }
          // contrôle sans chemin (« taxi to gate K45 », « taxi to your gate ») : plus court chemin jusqu'à cette place, sinon celle prévue
          const want = (opts.atc && opts.atc.kind === 'arr' && opts.atc.stand) || opts.park;
-@@ -1134,8 +1162,7 @@ app.whenReady().then(() => {
+@@ -1134,8 +1213,7 @@ app.whenReady().then(() => {
            return Object.assign(base, { route: null, say: 'Une fois posé à ' + ap.icao + ', je te montre le chemin jusqu’' + (park.gate ? 'à la porte ' : 'au parking ') + park.ref + '. En attendant, voici le plan de l’aéroport.' });
          }
          const r = roulageMod.route(data, pos, null, { park });
@@ -971,7 +1574,7 @@ index a5a7e18b40ca6a65f7534ef503b84e2b52f2d767..05cc1d5190ea6b76c16f3a884359143a
        }
        rwy = String(rwy || '').toUpperCase().replace(/^RWY\s*/, '');
        let thr = null;
-@@ -1155,14 +1182,15 @@ app.whenReady().then(() => {
+@@ -1155,14 +1233,15 @@ app.whenReady().then(() => {
          const said = 'Le contrôle te donne : via ' + opts.atc.via.join(', ') + ' jusqu’au point d’arrêt ' + (opts.atc.holding || '') + ' de la piste ' + rwy + '.';
          if (!pos || !isFinite(pos.lat)) return Object.assign(base, { route: null, atc: opts.atc, say: said });
          const r = roulageMod.routeVia(data, pos, { via: opts.atc.via, crossings: opts.atc.crossings, holding: opts.atc.holding, thr });
@@ -989,6 +1592,309 @@ index a5a7e18b40ca6a65f7534ef503b84e2b52f2d767..05cc1d5190ea6b76c16f3a884359143a
      } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
    });
  
+@@ -1170,7 +1249,7 @@ app.whenReady().then(() => {
+   const batc = new (require('./beyondatc').BeyondAtc)();
+   // ATC Les Ailes Tricolores : même lecture, depuis son propre fichier de roulages
+   const latAtc = new (require('./beyondatc').BeyondAtc)(require('./beyondatc').LAT_ATC_LOG);
+-  const batcApply = () => { if (store.settings.batcSync === false) { batc.stop(); latAtc.stop(); } else { batc.start(); latAtc.start(); } };
++  const batcApply = () => { if (!pilotAccess.allowed || store.settings.batcSync === false) { batc.stop(); latAtc.stop(); } else { batc.start(); latAtc.start(); } };
+   batc.on('taxi', (t) => send('batc:taxi', t));
+   latAtc.on('taxi', (t) => send('batc:taxi', Object.assign(t, { from: 'atc-lat' })));
+   latAtc.on('push', (p) => send('batc:push', p)); // repoussage approuvé par l'ATC LAT : carte de roulage tout de suite
+@@ -1190,9 +1269,9 @@ app.whenReady().then(() => {
+   batc.on('clearance', (c) => send('batc:clearance', c)); // SID donnée par le contrôle
+   // (Max ne règle plus le transpondeur : il ne touche plus à l'avion)
+   // autobrake conseillé (briefing) : d'après la piste choisie et le METAR d'arrivée envoyés par le tracker
+-  ipcMain.handle('approche:advice', (_e, x) => require('./approches').autobrakeAdvice(x || {}));
++  handlePilot('approche:advice', (_e, x) => require('./approches').autobrakeAdvice(x || {}));
+   // Approche conseillée à l'arrivée (ILS / RNAV / VOR), STAR vers la piste et QNH réel
+-  ipcMain.handle('approche:conseil', async (_e, x) => {
++  handlePilot('approche:conseil', async (_e, x) => {
+     x = x || {};
+     const A = require('./approches');
+     let procs = null; try { procs = await sim.procedures(x.icao); } catch (e) { procs = null; }
+@@ -1200,20 +1279,19 @@ app.whenReady().then(() => {
+     return { adv, text: A.phrase(adv, x.say || x.icao), body: A.phrase(adv, '', { body: true }), sim: !!procs };
+   });
+   // Départ : SID qui part de la piste conseillée, QNH réel
+-  ipcMain.handle('depart:conseil', async (_e, x) => {
++  handlePilot('depart:conseil', async (_e, x) => {
+     x = x || {};
+     const A = require('./approches');
+     let procs = null; try { procs = await sim.procedures(x.icao); } catch (e) { procs = null; }
+     const adv = A.adviseDep({ procs, rwy: x.rwy, metar: x.metar, plan: { sid: x.sid, route_points: x.route_points } });
+     return { adv, body: A.phraseDep(adv), sim: !!procs };
+   });
+-  ipcMain.handle('batc:status', () => ({ on: store.settings.batcSync !== false, found: batc.exists(), last: batc.last }));
+-  batcApply();
++  handlePilot('batc:status', () => ({ on: store.settings.batcSync !== false, found: batc.exists(), last: batc.last }));
+ 
+   app.on('will-quit', () => { voiceProc.stop(); });
+   app.on('before-quit', () => saveFlightState(true));
+ 
+-  ipcMain.handle('app:init', () => {
++  handlePilot('app:init', () => {
+     refreshFleet();
+     return { version: VERSION, showNews: !!store.lastSeenVersion && store.lastSeenVersion !== VERSION, firstRun: !store.lastSeenVersion, store, reports: listReports(), sim: { connected: sim.connected }, flight: flight ? { phase: flight.engine.phase, plan: flight.plan, mode: flight.mode, aircraft: flight.aircraft, missionId: flight.missionId, resumed: !!flight.resumed } : null };
+   });
+@@ -1227,15 +1305,15 @@ app.whenReady().then(() => {
+     return true;
+   });
+   ipcMain.handle('update:manual', () => { shell.openExternal(upd.direct); return true; });
+-  ipcMain.handle('update:failedSeen', () => { upd.failed = null; return true; });
+-  ipcMain.handle('changelog:get', () => CHANGELOG);
+-  ipcMain.handle('changelog:seen', () => { store.lastSeenVersion = VERSION; saveStore(); return true; });
++  handlePilot('update:failedSeen', () => { upd.failed = null; return true; });
++  handlePilot('changelog:get', () => CHANGELOG);
++  handlePilot('changelog:seen', () => { store.lastSeenVersion = VERSION; saveStore(); return true; });
+   // fond d'écran : un fond intégré, ou la photo choisie par le pilote (copiée dans le dossier du tracker)
+   const WALL_EXT = ['jpg', 'jpeg', 'png', 'webp'];
+   const wallFile = () => { for (const x of WALL_EXT) { const f = path.join(app.getPath('userData'), 'fond-perso.' + x); if (fs.existsSync(f)) return f; } return null; };
+   const wallData = () => { const f = wallFile(); if (!f) return null; const x = path.extname(f).slice(1).replace('jpg', 'jpeg'); return 'data:image/' + x + ';base64,' + fs.readFileSync(f).toString('base64'); };
+-  ipcMain.handle('wall:get', () => { const w = store.settings.wallpaper || { kind: 'cockpit', veil: 0.88 }; return Object.assign({}, w, { photo: w.kind === 'photo' ? wallData() : null, hasPhoto: !!wallFile() }); });
+-  ipcMain.handle('wall:set', (_e, w) => {
++  handlePilot('wall:get', () => { const w = store.settings.wallpaper || { kind: 'cockpit', veil: 0.88 }; return Object.assign({}, w, { photo: w.kind === 'photo' ? wallData() : null, hasPhoto: !!wallFile() }); });
++  handlePilot('wall:set', (_e, w) => {
+     const kinds = ['cockpit', 'ciel', 'tricolore', 'nuit', 'uni', 'photo'];
+     const cur = store.settings.wallpaper || { kind: 'cockpit', veil: 0.88 };
+     const next = { kind: kinds.includes(w && w.kind) ? w.kind : cur.kind, veil: Math.max(0.4, Math.min(0.97, +((w && w.veil) != null ? w.veil : cur.veil) || 0.88)) };
+@@ -1243,7 +1321,7 @@ app.whenReady().then(() => {
+     store.settings.wallpaper = next; saveStore();
+     return Object.assign({}, next, { photo: next.kind === 'photo' ? wallData() : null, hasPhoto: !!wallFile() });
+   });
+-  ipcMain.handle('wall:pick', async () => {
++  handlePilot('wall:pick', async () => {
+     const r = await dialog.showOpenDialog(win, { title: 'Choisir une photo pour le fond d’écran', properties: ['openFile'], filters: [{ name: 'Images', extensions: WALL_EXT }] });
+     if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+     const src = r.filePaths[0], ext = path.extname(src).slice(1).toLowerCase();
+@@ -1255,15 +1333,15 @@ app.whenReady().then(() => {
+     store.settings.wallpaper = { kind: 'photo', veil: (store.settings.wallpaper || {}).veil || 0.8 }; saveStore();
+     return Object.assign({ ok: true }, store.settings.wallpaper, { photo: wallData(), hasPhoto: true });
+   });
+-  ipcMain.handle('settings:set', (_e, s) => { const df = store.settings.discordFlights; store.settings = Object.assign({}, store.settings, s); saveStore(); if (store.settings.discordFlights !== df) onDayChanged(); discordApply(); trayRefresh(); chatUpdate(); try { batcApply(); } catch (e) { /* pas encore prêt */ } return store.settings; });
+-  ipcMain.handle('fleet:set', (_e, fleet) => { store.fleet = Array.isArray(fleet) ? fleet : []; saveStore(); return store.fleet; });
+-  ipcMain.handle('simbrief:load', async () => fetchOfp(store.settings.simbrief));
++  handlePilot('settings:set', (_e, s) => { const df = store.settings.discordFlights; store.settings = Object.assign({}, store.settings, s); saveStore(); if (store.settings.discordFlights !== df) onDayChanged(); discordApply(); trayRefresh(); chatUpdate(); try { batcApply(); } catch (e) { /* pas encore prêt */ } return store.settings; });
++  handlePilot('fleet:set', (_e, fleet) => { store.fleet = Array.isArray(fleet) ? fleet : []; saveStore(); return store.fleet; });
++  handlePilot('simbrief:load', async () => fetchOfp(store.settings.simbrief));
+   // vol de démonstration : réservé à la direction (admin du tracker), vérifié auprès du serveur
+   const adminNow = async () => { try { chatProfile(); await chat.session(); return !!(chat.me && chat.me.admin); } catch (e) { return false; } };
+-  ipcMain.handle('app:isAdmin', () => adminNow());
+-  ipcMain.handle('demo:plan', async () => ((await adminNow()) ? demoPlan() : null));
++  handlePilot('app:isAdmin', () => adminNow());
++  handlePilot('demo:plan', async () => ((await adminNow()) ? demoPlan() : null));
+ 
+-  ipcMain.handle('flight:start', async (_e, o) => {
++  handlePilot('flight:start', async (_e, o) => {
+     if (o && o.mode === 'demo' && !(await adminNow())) return { ok: false, error: 'Le vol de démonstration est réservé à la direction.' };
+     stopFlight();
+     const plan = o.plan || null;
+@@ -1286,17 +1364,17 @@ app.whenReady().then(() => {
+     }
+     return { ok: true };
+   });
+-  ipcMain.handle('flight:stop', () => { stopFlight(); return { ok: true }; });
++  handlePilot('flight:stop', () => { stopFlight(); return { ok: true }; });
+ 
+-  ipcMain.handle('feedback:save', (_e, f) => {
++  handlePilot('feedback:save', (_e, f) => {
+     const item = Object.assign({ date: new Date().toISOString(), version: VERSION, pilot: store.settings.pilot }, f);
+     store.feedback.unshift(item);
+     store.feedback = store.feedback.slice(0, 100);
+     saveStore();
+     return store.feedback;
+   });
+-  ipcMain.handle('reports:list', () => listReports());
+-  ipcMain.handle('ach:get', () => {
++  handlePilot('reports:list', () => listReports());
++  handlePilot('ach:get', () => {
+     const list = achievements.compute(allReports(), careerState());
+     // premier lancement : les succès déjà gagnés avant cette version ne déclenchent pas d'annonce
+     if (!store.achSeen) { store.achSeen = list.filter((a) => a.done).map((a) => a.id); saveStore(); }
+@@ -1315,15 +1393,15 @@ app.whenReady().then(() => {
+     return uaState;
+   }
+   uaRefresh(); setInterval(uaRefresh, 30000);
+-  ipcMain.handle('ua:get', () => uaRefresh());
+-  ipcMain.handle('ua:pick', async () => {
++  handlePilot('ua:get', () => uaRefresh());
++  handlePilot('ua:pick', async () => {
+     const r = await dialog.showOpenDialog(win, { title: 'Choisir le dossier « Announcements » d’Universal Announcer', properties: ['openDirectory'] });
+     if (r.canceled || !r.filePaths[0]) return uaRefresh();
+     store.settings.uaDir = r.filePaths[0]; saveStore(); return uaRefresh();
+   });
+-  ipcMain.handle('ua:reset', () => { store.settings.uaDir = ''; saveStore(); return uaRefresh(); });
+-  ipcMain.handle('ua:file', (_e, key, aircraft) => (uaState.dir ? ua.fileFor(uaState.dir, ua.MAP[String(key || '')], aircraft) : null));
+-  ipcMain.handle('ua:files', (_e, aircraft) => {
++  handlePilot('ua:reset', () => { store.settings.uaDir = ''; saveStore(); return uaRefresh(); });
++  handlePilot('ua:file', (_e, key, aircraft) => (uaState.dir ? ua.fileFor(uaState.dir, ua.MAP[String(key || '')], aircraft) : null));
++  handlePilot('ua:files', (_e, aircraft) => {
+     const out = {};
+     for (const [key, name] of Object.entries(ua.MAP)) {
+       const f = uaState.dir ? ua.fileFor(uaState.dir, name, aircraft) : null;
+@@ -1331,7 +1409,7 @@ app.whenReady().then(() => {
+     }
+     return out;
+   });
+-  ipcMain.handle('ua:open', () => (uaState.dir ? shell.openPath(uaState.dir) : ''));
++  handlePilot('ua:open', () => (uaState.dir ? shell.openPath(uaState.dir) : ''));
+ 
+   // ---------- livrées de la compagnie ----------
+   const liv = new Liveries({
+@@ -1343,7 +1421,7 @@ app.whenReady().then(() => {
+     shared: () => (store.settings.chat === false ? { ok: false } : (chatProfile(), chat.sharedLiveries()))
+   });
+   // direction : partager une livrée perso avec tous les pilotes (envoi sur le serveur de la compagnie)
+-  ipcMain.handle('livrees:share', async (_e, id) => {
++  handlePilot('livrees:share', async (_e, id) => {
+     id = String(id || '');
+     try {
+       chatProfile();
+@@ -1362,10 +1440,10 @@ app.whenReady().then(() => {
+       return { ok: false, error: msg };
+     }
+   });
+-  ipcMain.handle('livrees:unshare', async (_e, sid) => { chatProfile(); const r = await chat.unshareLivery(String(sid || '')); liv.sharedAt = 0; return r; });
++  handlePilot('livrees:unshare', async (_e, sid) => { chatProfile(); const r = await chat.unshareLivery(String(sid || '')); liv.sharedAt = 0; return r; });
+   liv.on('job', (j) => send('livrees:job', j));
+   // livrée perso depuis le PC : un .zip ou un dossier, installée tout de suite dans Community
+-  ipcMain.handle('livrees:addPerso', async (_e, kind) => {
++  handlePilot('livrees:addPerso', async (_e, kind) => {
+     const r = await dialog.showOpenDialog(win, kind === 'folder'
+       ? { title: 'Choisir le dossier de la livrée', properties: ['openDirectory'] }
+       : { title: 'Choisir le fichier .zip de la livrée', properties: ['openFile'], filters: [{ name: 'Livrée (.zip)', extensions: ['zip'] }] });
+@@ -1376,11 +1454,11 @@ app.whenReady().then(() => {
+       return { ok: true, id: e.id, name: e.name, type: e.type, installed: !!liv.community() };
+     } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+   });
+-  ipcMain.handle('livrees:persoType', (_e, id, type) => liv.perso.setType(String(id || ''), String(type || '')));
+-  ipcMain.handle('livrees:forgetPerso', (_e, id) => { id = String(id || ''); try { liv.remove(id, liv.perso.list()); } catch (err) { /* pas installée par le tracker */ } return liv.perso.forget(id); });
++  handlePilot('livrees:persoType', (_e, id, type) => liv.perso.setType(String(id || ''), String(type || '')));
++  handlePilot('livrees:forgetPerso', (_e, id) => { id = String(id || ''); try { liv.remove(id, liv.perso.list()); } catch (err) { /* pas installée par le tracker */ } return liv.perso.forget(id); });
+   // livrées que le pilote ne veut plus voir (supprimées de sa liste) : le tracker les cache, on peut les réafficher
+   const hiddenLiv = () => (store.settings.hiddenLiveries = Array.isArray(store.settings.hiddenLiveries) ? store.settings.hiddenLiveries : []);
+-  ipcMain.handle('livrees:list', async (_e, force) => {
++  handlePilot('livrees:list', async (_e, force) => {
+     const r = await liv.list(!!force);
+     // supprimées définitivement : elles ne reviennent plus du tout dans la liste
+     const gone = Array.isArray(store.settings.deletedLiveries) ? store.settings.deletedLiveries : [];
+@@ -1393,7 +1471,7 @@ app.whenReady().then(() => {
+   // « Supprimer » : désinstalle de MSFS (si le tracker l'a installée) et retire la livrée de la liste
+   // statut de direction, vérifié auprès du serveur de la compagnie
+   const isAdmin = async () => { try { chatProfile(); await chat.session(); return !!(chat.me && chat.me.admin); } catch (e) { return false; } };
+-  ipcMain.handle('livrees:delete', async (_e, id, definitive) => {
++  handlePilot('livrees:delete', async (_e, id, definitive) => {
+     if (!(await isAdmin())) return { ok: false, error: 'Réservé à la direction.' };
+     id = String(id || '');
+     const cat = await liv.catalogue(false);
+@@ -1419,29 +1497,29 @@ app.whenReady().then(() => {
+     return { ok: true, uninstalled, manual, definitive: !!definitive || !!l.perso };
+   });
+   // l'admin peut remettre une livrée supprimée définitivement (une par une)
+-  ipcMain.handle('livrees:restore', async (_e, id) => {
++  handlePilot('livrees:restore', async (_e, id) => {
+     if (!(await isAdmin())) return false;
+     id = String(id || '');
+     store.settings.deletedLiveries = (store.settings.deletedLiveries || []).filter((x) => x !== id);
+     store.settings.hiddenLiveries = hiddenLiv().filter((x) => x !== id);
+     saveStore(); return true;
+   });
+-  ipcMain.handle('livrees:unhideAll', async () => {
++  handlePilot('livrees:unhideAll', async () => {
+     if (!(await isAdmin())) return false;
+     store.settings.hiddenLiveries = []; saveStore(); return true;
+   });
+-  ipcMain.handle('livrees:install', (_e, id) => { liv.install(String(id || '')); return true; });
+-  ipcMain.handle('livrees:remove', async (_e, id) => liv.remove(String(id || ''), await liv.catalogue(false)));
+-  ipcMain.handle('livrees:pickCommunity', async () => {
++  handlePilot('livrees:install', (_e, id) => { liv.install(String(id || '')); return true; });
++  handlePilot('livrees:remove', async (_e, id) => liv.remove(String(id || ''), await liv.catalogue(false)));
++  handlePilot('livrees:pickCommunity', async () => {
+     const r = await dialog.showOpenDialog(win, { title: 'Choisir le dossier Community de MSFS 2024', properties: ['openDirectory'] });
+     if (r.canceled || !r.filePaths[0]) return null;
+     store.settings.community = r.filePaths[0]; saveStore();
+     return liv.list(false);
+   });
+-  ipcMain.handle('livrees:resetCommunity', () => { store.settings.community = ''; saveStore(); return liv.list(false); });
+-  ipcMain.handle('livrees:openCommunity', () => { const c = liv.community(); return c ? shell.openPath(c) : ''; });
++  handlePilot('livrees:resetCommunity', () => { store.settings.community = ''; saveStore(); return liv.list(false); });
++  handlePilot('livrees:openCommunity', () => { const c = liv.community(); return c ? shell.openPath(c) : ''; });
+ 
+-  ipcMain.handle('folder:open', (_e, which) => {
++  handlePilot('folder:open', (_e, which) => {
+     const dir = which === 'rapports' ? reportsDir() : dataDir();
+     fs.mkdirSync(dir, { recursive: true });
+     return shell.openPath(dir);
+@@ -1461,7 +1539,7 @@ app.whenReady().then(() => {
+     } catch (e) { /* rien */ }
+     return out;
+   };
+-  ipcMain.handle('sim:launch', async () => {
++  handlePilot('sim:launch', async () => {
+     if (sim.connected) return { ok: false, already: true };
+     const found = msfsVersions();
+     const pref = store.settings.simLaunch;
+@@ -1499,8 +1577,8 @@ app.whenReady().then(() => {
+     } catch (e) { /* rien */ }
+   }, 30000);
+   // export du journal de bugs : un fichier texte à envoyer
+-  ipcMain.on('journal:add', (_e, kind, text) => jlog(String(kind || 'écran').slice(0, 20), text));
+-  ipcMain.handle('journal:export', async () => {
++  listenPilot('journal:add', (_e, kind, text) => jlog(String(kind || 'écran').slice(0, 20), text));
++  handlePilot('journal:export', async () => {
+     try {
+       const st = store.settings || {};
+       const head = 'Simulateur ' + (sim.connected ? 'connecté' : 'non connecté') + (sim.title ? ' · avion : ' + sim.title : '') + ' · vol ' + (flight ? (flight.mode || '') + ' ' + ((flight.plan && flight.plan.origin && flight.plan.origin.icao) || '') + '→' + ((flight.plan && flight.plan.destination && flight.plan.destination.icao) || '') : 'aucun') +
+@@ -1514,16 +1592,42 @@ app.whenReady().then(() => {
+       return { ok: true, file: r.filePath };
+     } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+   });
+-  sim.on('data', (t) => { if (flight && flight.mode === 'demo') return; if (flight) flight.title = t.title; handleTelemetry(t); });
+-  sim.start();
++  sim.on('data', (t) => { if (!pilotAccess.allowed || (flight && flight.mode === 'demo')) return; if (flight) flight.title = t.title; handleTelemetry(t); });
+ 
+-  ipcMain.on('tray:status', (_e, st) => { trayState = Object.assign({}, trayState, st || {}); trayRefresh(); discordUpdate(); chatUpdate(); });
++  listenPilot('tray:status', (_e, st) => { trayState = Object.assign({}, trayState, st || {}); trayRefresh(); discordUpdate(); chatUpdate(); });
+   sim.on('status', () => trayRefresh());
+-  const hidden = process.argv.includes('--cache');
+-  createWindow(hidden);
+-  createTray();
+-  discordApply();
++  let running = false, startedOnce = false;
++  pilotAccess.on('change', state => {
++    if (accessWindow && !accessWindow.isDestroyed()) accessWindow.webContents.send('tracker-access:changed', state);
++    if (pilotAccess.allowed === running) return;
++    running = pilotAccess.allowed;
++    if (running) {
++      restoreFlightState();
++      createWindow(!startedOnce && process.argv.includes('--cache') && !accessWindow);
++      startedOnce = true;
++      accessWindow?.close();
++      if (!tray) createTray();
++      startCommunity();
++      batcApply();
++      discordApply();
++      sim.start();
++      return;
++    }
++
++    showPilotAccess();
++    stopFlight(true);
++    sim.stop();
++    batcApply();
++    discordStop();
++    voiceProc.stop();
++    if (tray) { tray.destroy(); tray = null; }
++    for (const window of BrowserWindow.getAllWindows()) if (window !== accessWindow) window.destroy();
++  });
++  showPilotAccess();
+   setupUpdater();
++  chatInit();
++  pilotAccess.start();
++  careerData.refresh('chat.json').then(chatInit).catch(() => {});
+ });
+ 
+ app.on('window-all-closed', () => { sim.stop(); discordStop(); app.quit(); });
 diff --git a/src/paliers.js b/src/paliers.js
 new file mode 100644
 index 0000000000000000000000000000000000000000..74ad0e622374adf17329c67bb1add564199dd86c
@@ -1060,6 +1966,136 @@ index 0000000000000000000000000000000000000000..74ad0e622374adf17329c67bb1add564
 +  return { text: 'SimBrief prévoit un palier à ' + event.ident + when + '. Seule la clairance du contrôle fait foi.', voice: event.type === 'stepSoon' };
 +}
 +module.exports = { advisory, visibleStep };
+diff --git a/src/pilot-access-preload.js b/src/pilot-access-preload.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b9f463e22333f952841ceb18076b6d7bc33aa802
+--- /dev/null
++++ b/src/pilot-access-preload.js
+@@ -0,0 +1,9 @@
++'use strict';
++
++const { contextBridge, ipcRenderer } = require('electron');
++
++contextBridge.exposeInMainWorld('trackerAccess', {
++  state: () => ipcRenderer.invoke('tracker-access:state'),
++  check: (name) => ipcRenderer.invoke('tracker-access:check', name),
++  onChange: (listener) => ipcRenderer.on('tracker-access:changed', (_event, state) => listener(state))
++});
+diff --git a/src/pilot-access.js b/src/pilot-access.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d75a7e48bfce57aa8c4d460aa1880ac390d2a57
+--- /dev/null
++++ b/src/pilot-access.js
+@@ -0,0 +1,96 @@
++'use strict';
++
++const { EventEmitter } = require('node:events');
++const PERIOD = 30000;
++const LEASE = 60000;
++const REQUEST_TIMEOUT = 8000;
++
++async function withTimeout(work) {
++  let timer;
++  try {
++    return await Promise.race([
++      work,
++      new Promise((_, reject) => {
++        timer = setTimeout(() => reject(new Error('Vérification indisponible')), REQUEST_TIMEOUT);
++      })
++    ]);
++  } finally { clearTimeout(timer); }
++}
++
++class PilotAccess extends EventEmitter {
++  constructor(chat) {
++    super();
++    this.chat = chat;
++    this.state = { status: 'checking' };
++    this.validUntil = 0;
++  }
++
++  get allowed() { return this.state.status === 'active' && Date.now() < this.validUntil; }
++
++  setState(status, pilot = this.state) {
++    clearTimeout(this.expiry);
++    this.state = { status, matricule: pilot.matricule || '', admin: status === 'active' && !!pilot.admin };
++    this.validUntil = status === 'active' ? Date.now() + LEASE : 0;
++    if (this.validUntil) {
++      this.expiry = setTimeout(() => this.setState('unavailable'), LEASE);
++      this.expiry.unref();
++    }
++    this.emit('change', this.state);
++    return this.state;
++  }
++
++  check() {
++    if (!this.pending) this.pending = this.request().finally(() => { this.pending = null; });
++    return this.pending;
++  }
++
++  async rpc(name, data) {
++    await this.chat.session();
++    const result = await this.chat.sb.rpc(name, data).abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
++    if (result.error) throw result.error;
++    return result.data;
++  }
++
++  async request() {
++    if (!this.chat.cfg) return this.setState('unavailable');
++    if (this.chat.profile.pseudo.length < 2) return this.setState('needsName');
++    try {
++      const [pilot] = await withTimeout(this.rpc('tracker_my_access'));
++      if (!pilot || !['active', 'pending', 'suspended'].includes(pilot.state) || !/^LAT\d{3,19}$/.test(pilot.matricule)) {
++        return this.setState('unavailable');
++      }
++      return this.setState(pilot.state, pilot);
++    } catch (error) {
++      if (error.code === '42501') return this.setState('unavailable');
++      // Une coupure momentanée conserve seulement la dernière autorisation, jusqu'à son échéance.
++      return this.allowed ? this.state : this.setState('unavailable');
++    }
++  }
++
++  start() {
++    if (!this.poll) {
++      this.poll = setInterval(() => this.check(), PERIOD);
++      this.poll.unref();
++    }
++    return this.check();
++  }
++
++  async manage(matricule, active) {
++    if (!this.allowed || !this.state.admin) return { ok: false, error: 'Réservé à la direction.' };
++    try {
++      if (matricule !== undefined) {
++        if (typeof matricule !== 'string' || !/^LAT\d{3,19}$/.test(matricule) || typeof active !== 'boolean') {
++          return { ok: false, error: 'Matricule ou action invalide.' };
++        }
++        const updated = await withTimeout(this.rpc('tracker_access_set', { p_matricule: matricule, p_active: active }));
++        if (!updated) return { ok: false, error: 'Ce compte ne peut pas être modifié.' };
++      }
++      const pilots = await withTimeout(this.rpc('tracker_access_list'));
++      return { ok: true, pilots };
++    } catch (error) {
++      return { ok: false, error: error.code === '42501' ? 'Réservé à la direction.' : 'Le serveur n’a pas confirmé le résultat. Actualise la liste.' };
++    }
++  }
++}
++
++module.exports = { PilotAccess };
+diff --git a/src/preload.js b/src/preload.js
+index 01e5a2edccf2a63465418f7afa979dd9c19a0697..c1930d4c622497b9f9a5137d380e34b43246b574 100644
+--- a/src/preload.js
++++ b/src/preload.js
+@@ -4,6 +4,8 @@ const { pathToFileURL } = require('url');
+ 
+ contextBridge.exposeInMainWorld('afv', {
+   init: () => ipcRenderer.invoke('app:init'),
++  pilotAccess: () => ipcRenderer.invoke('tracker-access:mine'),
++  pilotAccessManage: (code, active) => ipcRenderer.invoke('tracker-access:manage', code, active),
+   setSettings: (s) => ipcRenderer.invoke('settings:set', s),
+   setFleet: (f) => ipcRenderer.invoke('fleet:set', f),
+   loadSimbrief: () => ipcRenderer.invoke('simbrief:load'),
 diff --git a/src/roulage.js b/src/roulage.js
 index 16fabfdb3204919475015c76c50892f8e9f74f6f..e4bb5069040bcc75b9480458f70a92307a0753e3 100644
 --- a/src/roulage.js
@@ -1116,6 +2152,92 @@ index f1e0669c98fcf03fd8bb2b2d039fb541fc916235..11924e8cefa334a59d89d09f456c6ed1
    const tod = fixes.find((f) => f.ident === 'TOD') || null;
    const toc = fixes.find((f) => f.ident === 'TOC') || null;
    // SID et STAR prévues (points de la procédure dans le navlog)
+diff --git a/supabase/tracker-pilots.sql b/supabase/tracker-pilots.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3943cd0c7d34f65a3bd092ebac1c9fd7e13c659
+--- /dev/null
++++ b/supabase/tracker-pilots.sql
+@@ -0,0 +1,80 @@
++-- À appliquer après chat.sql, avant de distribuer la version qui vérifie les accès.
++begin;
++
++create table if not exists public.tracker_pilots (
++  pilot_id uuid primary key references public.pilots(id) on delete cascade,
++  number bigint generated always as identity unique,
++  state text not null default 'pending' check (state in ('pending', 'active', 'suspended'))
++);
++
++alter table public.tracker_pilots enable row level security;
++revoke all on public.tracker_pilots from public, anon, authenticated;
++
++-- Conserve le lien par UUID avec les vols, réservations et profils existants.
++insert into public.tracker_pilots (pilot_id)
++select id from public.pilots order by created_at, id
++on conflict (pilot_id) do nothing;
++
++create or replace function public.tracker_my_access()
++returns table (matricule text, state text, admin boolean)
++language plpgsql security definer set search_path = ''
++as $$
++declare
++  pilot uuid := auth.uid();
++begin
++  if pilot is null or not exists (select 1 from public.pilots p where p.id = pilot) then
++    raise exception 'Profil pilote requis' using errcode = '42501';
++  end if;
++
++  insert into public.tracker_pilots (pilot_id) values (pilot)
++  on conflict (pilot_id) do nothing;
++
++  return query
++    select 'LAT' || lpad(t.number::text, greatest(3, length(t.number::text)), '0'),
++           case when p.is_admin then 'active' else t.state end, p.is_admin
++    from public.tracker_pilots t join public.pilots p on p.id = t.pilot_id
++    where t.pilot_id = pilot;
++end;
++$$;
++
++create or replace function public.tracker_access_list()
++returns table (matricule text, pseudo text, state text)
++language plpgsql stable security definer set search_path = ''
++as $$
++begin
++  if auth.uid() is null or not public.is_admin() then
++    raise exception 'Réservé à la direction' using errcode = '42501';
++  end if;
++
++  return query
++    select 'LAT' || lpad(t.number::text, greatest(3, length(t.number::text)), '0'), p.pseudo, t.state
++    from public.tracker_pilots t join public.pilots p on p.id = t.pilot_id
++    where not p.is_admin
++    order by case t.state when 'pending' then 0 when 'active' then 1 else 2 end, t.number;
++end;
++$$;
++
++create or replace function public.tracker_access_set(p_matricule text, p_active boolean)
++returns boolean
++language plpgsql security definer set search_path = ''
++as $$
++begin
++  if auth.uid() is null or not public.is_admin() then
++    raise exception 'Réservé à la direction' using errcode = '42501';
++  end if;
++  if p_matricule is null or p_matricule !~ '^LAT[0-9]{3,19}$' or p_active is null then
++    raise exception 'Matricule ou action invalide' using errcode = '22023';
++  end if;
++
++  update public.tracker_pilots t
++  set state = case when p_active then 'active' else 'suspended' end
++  from public.pilots p
++  where t.pilot_id = p.id and not p.is_admin
++    and 'LAT' || lpad(t.number::text, greatest(3, length(t.number::text)), '0') = p_matricule;
++  return found;
++end;
++$$;
++
++revoke all on function public.tracker_my_access(), public.tracker_access_list(), public.tracker_access_set(text, boolean) from public, anon, authenticated;
++grant execute on function public.tracker_my_access(), public.tracker_access_list(), public.tracker_access_set(text, boolean) to authenticated;
++commit;
 diff --git a/test/askmax.js b/test/askmax.js
 index a1a725bb01d751b60f97cb27e32961da30f70a13..cca63ce6f093c6fbd815dda5c73e390ee8c86683 100644
 --- a/test/askmax.js
@@ -1252,6 +2374,222 @@ index 87cf178e39aa65bb23eea67a83f85e674e9b537b..9d040ed86cc199d39b7368dc90d7aa92
 +  console.log('Rappels Max, ATC et MCDU OK');
 +}
 +check().catch(err => { console.error(err); process.exitCode = 1; });
+diff --git a/test/pilot-access-postgres.sql b/test/pilot-access-postgres.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..3cedbc41547bb145b6c1c7d70509d2f47639f8db
+--- /dev/null
++++ b/test/pilot-access-postgres.sql
+@@ -0,0 +1,120 @@
++\set ON_ERROR_STOP on
++create role anon;
++create role authenticated;
++create schema auth;
++create table auth.users (id uuid primary key);
++create function auth.uid() returns uuid language sql stable as $$
++  select nullif(current_setting('app.test_uid', true), '')::uuid
++$$;
++grant usage on schema auth to authenticated;
++grant execute on function auth.uid() to authenticated;
++create publication supabase_realtime;
++\ir ../supabase/chat.sql
++
++insert into auth.users (id)
++values ('00000000-0000-0000-0000-000000000001'),
++       ('00000000-0000-0000-0000-000000000002'),
++       ('00000000-0000-0000-0000-000000000003');
++insert into public.pilots (id, pseudo, is_admin, created_at)
++values ('00000000-0000-0000-0000-000000000001', 'Direction', true, '2026-01-01'),
++       ('00000000-0000-0000-0000-000000000002', 'Pilote existant', false, '2026-02-01');
++\ir ../supabase/tracker-pilots.sql
++
++set role authenticated;
++set app.test_uid = '00000000-0000-0000-0000-000000000002';
++do $$
++begin
++  if (select state from public.tracker_my_access()) is distinct from 'pending' then
++    raise exception 'Le pilote existant doit être en attente';
++  end if;
++  if (select matricule from public.tracker_my_access()) is distinct from 'LAT002' then
++    raise exception 'Matricule existant invalide';
++  end if;
++  begin
++    perform public.tracker_access_set('LAT002', true);
++    raise exception 'Un pilote a pu s’activer';
++  exception when insufficient_privilege then null;
++  end;
++  begin
++    perform public.tracker_access_list();
++    raise exception 'Un pilote a pu lister les accès';
++  exception when insufficient_privilege then null;
++  end;
++  begin
++    update public.tracker_pilots set state = 'active';
++    raise exception 'Un pilote a pu écrire dans la table des accès';
++  exception when insufficient_privilege then null;
++  end;
++end;
++$$;
++
++set app.test_uid = '00000000-0000-0000-0000-000000000003';
++insert into public.pilots (id,pseudo) values (auth.uid(),'Nouveau pilote');
++do $$
++begin
++  if (select state from public.tracker_my_access()) is distinct from 'pending' then
++    raise exception 'Le nouveau pilote doit être en attente';
++  end if;
++end;
++$$;
++
++set app.test_uid = '00000000-0000-0000-0000-000000000001';
++do $$
++begin
++  if (select state from public.tracker_my_access()) is distinct from 'active' then
++    raise exception 'La Direction doit pouvoir ouvrir le Tracker';
++  end if;
++  if (select count(*) from public.tracker_access_list()) <> 2 then
++    raise exception 'La Direction doit voir les deux pilotes';
++  end if;
++  if public.tracker_access_set('LAT001', false) then
++    raise exception 'Le compte Direction ne doit pas pouvoir être suspendu';
++  end if;
++  if not public.tracker_access_set('LAT002', true) then
++    raise exception 'Activation échouée';
++  end if;
++end;
++$$;
++
++set app.test_uid = '00000000-0000-0000-0000-000000000002';
++do $$
++begin
++  if (select state from public.tracker_my_access()) is distinct from 'active' then
++    raise exception 'Le pilote a été activé';
++  end if;
++end;
++$$;
++set app.test_uid = '00000000-0000-0000-0000-000000000001';
++select public.tracker_access_set('LAT002', false);
++reset role;
++\ir ../supabase/tracker-pilots.sql
++set role authenticated;
++set app.test_uid = '00000000-0000-0000-0000-000000000002';
++do $$
++begin
++  if (select state from public.tracker_my_access()) is distinct from 'suspended' then
++    raise exception 'La suspension doit survivre à la migration';
++  end if;
++end;
++$$;
++set app.test_uid = '00000000-0000-0000-0000-000000000001';
++select public.tracker_access_set('LAT002', true);
++set app.test_uid = '00000000-0000-0000-0000-000000000002';
++do $$
++begin
++  if (select state from public.tracker_my_access()) is distinct from 'active' or
++     (select matricule from public.tracker_my_access()) is distinct from 'LAT002' then
++    raise exception 'Réactivation ou conservation du matricule échouée';
++  end if;
++end;
++$$;
++set role anon;
++do $$
++begin
++  begin
++    perform public.tracker_my_access();
++    raise exception 'Un visiteur a pu appeler la fonction';
++  exception when insufficient_privilege then null;
++  end;
++end;
++$$;
+diff --git a/test/pilot-access.js b/test/pilot-access.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..6f15bdeac0eae05a11fef583479730f4e65f208e
+--- /dev/null
++++ b/test/pilot-access.js
+@@ -0,0 +1,84 @@
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { PilotAccess } = require('../src/pilot-access');
++
++function fixture() {
++  const account = { matricule: 'LAT002', state: 'pending', admin: false };
++  const calls = [];
++  const chat = {
++    cfg: {}, profile: { pseudo: 'Pilote' },
++    async session() {},
++    sb: { rpc(name, data) {
++      calls.push([name, data]);
++      return { abortSignal() {
++        if (account.error) return Promise.resolve({ error: account.error });
++        const response = {
++          tracker_my_access: [account],
++          tracker_access_list: [{ matricule: 'LAT004', pseudo: 'Alice', state: 'pending' }],
++          tracker_access_set: true
++        };
++        return Promise.resolve({ data: response[name] });
++      } };
++    } }
++  };
++  return { access: new PilotAccess(chat), chat, account, calls };
++}
++
++test('première utilisation, validation, suspension puis réactivation', async () => {
++  const { access, chat, account, calls } = fixture();
++  chat.profile.pseudo = '';
++  assert.equal((await access.check()).status, 'needsName');
++  assert.equal(calls.length, 0);
++  chat.profile.pseudo = 'Pilote';
++  assert.deepEqual(await access.check(), { status: 'pending', matricule: 'LAT002', admin: false });
++  assert.equal(access.allowed, false);
++
++  account.state = 'active';
++  const request = access.check();
++  assert.equal(request, access.check());
++  assert.equal((await request).status, 'active');
++  assert.equal(access.allowed, true);
++
++  account.state = 'suspended';
++  assert.equal((await access.check()).status, 'suspended');
++  assert.equal(access.allowed, false);
++
++  account.state = 'active';
++  assert.equal((await access.check()).matricule, 'LAT002');
++  assert.equal(access.allowed, true);
++});
++
++test('la connexion perdue conserve seulement une autorisation non expirée', async () => {
++  const { access, account } = fixture();
++  account.error = { code: 'PGRST202' };
++  assert.equal((await access.check()).status, 'unavailable');
++  assert.equal(access.allowed, false);
++  delete account.error;
++  account.state = 'active';
++  await access.check();
++  account.error = new Error('Réseau déconnecté');
++  assert.equal((await access.check()).status, 'active');
++  access.validUntil = Date.now() - 1;
++  assert.equal(access.allowed, false);
++  assert.equal((await access.check()).status, 'unavailable');
++});
++
++test('gestion disponible uniquement après validation d’un compte Direction', async () => {
++  const { access, account, calls } = fixture();
++  account.state = 'active';
++  await access.check();
++  assert.equal((await access.manage('LAT004', false)).ok, false);
++  assert.equal(calls.length, 1);
++  account.admin = true;
++  await access.check();
++  assert.equal((await access.manage('LAT004', 'false')).ok, false);
++  const updated = await access.manage('LAT004', false);
++  assert.deepEqual(calls.at(-2), ['tracker_access_set', { p_matricule: 'LAT004', p_active: false }]);
++  assert.equal(updated.ok, true);
++  assert.equal(updated.pilots[0].pseudo, 'Alice');
++  account.error = { code: '42501' };
++  assert.equal((await access.manage('LAT004', true)).ok, false);
++  assert.equal((await access.check()).status, 'unavailable');
++});
 diff --git a/test/roulage.js b/test/roulage.js
 index 3506b630aef7dd9f3d28448fa82a5eac35f91afd..c5a7df99dec13cd372e4f7acbcd615f90e5818e0 100644
 --- a/test/roulage.js
