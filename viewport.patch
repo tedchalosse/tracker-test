@@ -147,6 +147,64 @@ index 276ce35..a9c6395 100644
    if (e.target.closest('[data-facancel]')) { S.fadm.edit = null; S.fadm.msg = ''; renderFlightAdmin(); return; }
    const off = e.target.closest('[data-faoff]');
    if (off) { if (!window.confirm('Retirer le vol ' + off.dataset.faoff + ' du programme ? Tu pourras le remettre plus tard.')) return; const r = await afv.flightRemove(off.dataset.faoff); S.fadm.msg = r.ok ? '' : r.error; await renderFlightAdmin(true); return; }
+diff --git a/renderer/brief.html b/renderer/brief.html
+index 43c2173..8b73c0f 100644
+--- a/renderer/brief.html
++++ b/renderer/brief.html
+@@ -5,6 +5,7 @@
+ <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+ <title>Briefing de Max</title>
+ <link rel="stylesheet" href="style.css">
++<link rel="stylesheet" href="viewport.css">
+ <style>
+ /* briefing détaché : petite fenêtre toujours au-dessus du simulateur */
+ html,body{margin:0;height:100%;background:var(--bg,#F2F4F8);overflow:hidden}
+@@ -14,10 +15,10 @@ html,body{margin:0;height:100%;background:var(--bg,#F2F4F8);overflow:hidden}
+ .bw-head button{-webkit-app-region:no-drag;height:28px;min-width:28px;border:0;border-radius:6px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:0 9px}
+ .bw-head button:hover{background:rgba(255,255,255,.25)}
+ .bw-head input{-webkit-app-region:no-drag;width:70px;accent-color:#C8102E}
+-.bw-body{flex:1;overflow:auto;padding:0 12px 12px}
+-.bw-body .brief{grid-template-columns:1fr}
++.bw-body{flex:1;min-height:0;overflow:clip;padding:0 12px}
++.bw-body .brief{position:relative;display:flex;flex-direction:column;height:100%;margin:0;padding:8px 0 42px;gap:6px}.bw-body .brief>*{flex:none;zoom:var(--fit-zoom,1)}
+ .bw-body .brief .sec{background:#fff}
+-.vol .bw-body .brief{display:block}
++.bw-body .fit-sheet-pager{inset-inline:0}
+ .vt{margin-top:10px;background:#0A1E4A;color:#fff;border-radius:10px;padding:10px 12px}
+ .vt .k{font-size:10.5px;letter-spacing:.1em;font-weight:700;opacity:.75}
+ .vt .n{font-size:30px;font-weight:800;line-height:1.1;color:#FFD45C}
+@@ -41,6 +42,7 @@ html,body{margin:0;height:100%;background:var(--bg,#F2F4F8);overflow:hidden}
+   </div>
+   <div class="bw-body"><div class="brief" id="body"><div class="bw-empty">Le briefing arrive…</div></div></div>
+ </div>
++<script src="viewport.js"></script>
+ <script src="brief.js"></script>
+ </body>
+ </html>
+diff --git a/renderer/brief.js b/renderer/brief.js
+index 67d793d..a855884 100644
+--- a/renderer/brief.js
++++ b/renderer/brief.js
+@@ -1,5 +1,5 @@
+ 'use strict';
+-/* global afv */
++/* global afv, trackerViewport */
+ // Briefing de Max détaché du tracker : fenêtre toujours au-dessus du simulateur, mise à jour en direct par le tracker
+ const $ = (id) => document.getElementById(id);
+ // même fenêtre pour le tracker de vol détaché (?kind=vol) : pas de bouton Écouter
+@@ -11,7 +11,11 @@ afv.on('brief:data', (d) => {
+   if (!d) return;
+   $('sub').textContent = d.sub || '';
+   if (KIND === 'brief') { $('listen').textContent = d.talking ? 'Arrêter' : 'Écouter'; $('listen').title = d.talking ? 'Couper la voix de Max' : 'Max lit le briefing'; }
+-  if (d.html !== last) { const b = $('body'), keep = b.parentElement.scrollTop; b.innerHTML = d.html || ''; b.parentElement.scrollTop = keep; last = d.html; } // contenu fait par le tracker (textes échappés)
++  if (d.html !== last) {
++    $('body').innerHTML = d.html || ''; // contenu préparé par le Tracker, textes échappés
++    last = d.html;
++    trackerViewport.schedule();
++  }
+ });
+ $('listen').addEventListener('click', () => act({ type: 'listen' }));
+ $('close').addEventListener('click', () => act({ type: 'close' }));
 diff --git a/renderer/index.html b/renderer/index.html
 index 137ede3..611d08f 100644
 --- a/renderer/index.html
@@ -333,10 +391,10 @@ index e9bb346..ed7472a 100644
    tm.guide = packet;
 diff --git a/renderer/viewport.css b/renderer/viewport.css
 new file mode 100644
-index 0000000..49064b0
+index 0000000..84504ce
 --- /dev/null
 +++ b/renderer/viewport.css
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,54 @@
 +/* Each screen uses the available window height. Longer content is shown in pages. */
 +[data-fit-off]{display:none!important}
 +html,body{overflow:clip}
@@ -390,12 +448,13 @@ index 0000000..49064b0
 +.modal-box,.brief-box,.taxi-box{overflow:visible;max-height:none;zoom:var(--fit-zoom,1)}
 +#taxiMap{height:clamp(135px,49vh,540px)}
 +#flightAdmin [data-paged-table]{max-height:none;overflow:visible}
++.tab .map-card>.row,.tab .max-card .max-head{flex-wrap:wrap}
 diff --git a/renderer/viewport.js b/renderer/viewport.js
 new file mode 100644
-index 0000000..db7d2d7
+index 0000000..6878eab
 --- /dev/null
 +++ b/renderer/viewport.js
-@@ -0,0 +1,193 @@
+@@ -0,0 +1,194 @@
 +'use strict';
 +
 +(() => {
@@ -485,9 +544,9 @@ index 0000000..db7d2d7
 +        update();
 +      });
 +      state.pager.bar.classList.add('fit-sheet-pager');
-+      body.append(state.pager.bar);
 +      sheets.set(body, state);
 +    }
++    if (state.pager.bar.parentElement !== body) body.append(state.pager.bar);
 +    const sections = [...body.children].filter((item) => item !== state.pager.bar && !item.hidden);
 +    const fixed = sections.filter((item) => item.hasAttribute('data-page-fixed'));
 +    const items = sections.filter((item) => !item.hasAttribute('data-page-fixed'));
@@ -553,6 +612,7 @@ index 0000000..db7d2d7
 +    }
 +    tab?.querySelectorAll(':scope > .body:not([hidden])').forEach(fitBody);
 +    dialogs.forEach(fitDialog);
++    document.querySelectorAll('.bw-body > .brief').forEach(fitBody);
 +  }
 +
 +  function schedule() {
@@ -582,7 +642,7 @@ index 0000000..db7d2d7
 +  new MutationObserver((changes) => {
 +    if (changes.some(({ target, addedNodes }) =>
 +      !target.closest?.('.fit-pager') && ![...addedNodes].some((node) => node.classList?.contains('fit-pager'))
-+      && target.closest?.('.tab.on, .modal, .content'))) schedule();
++      && target.closest?.('.tab.on, .modal, .content, .bw'))) schedule();
 +  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'] });
 +  window.addEventListener('resize', schedule);
 +  document.addEventListener('load', schedule, true);
@@ -601,10 +661,10 @@ index bdc7f34..e69f8f7 100644
    {"version": "1.1.1-test.5", "date": "2026-12-14", "added": ["Guidage de départ après le roulage ATC : voie actuelle, prochain virage, distance et point d’arrêt.", "Carte de roulage simplifiée avec avion directionnel, flèches sur le trajet et vue d’ensemble."], "fixed": ["Le guidage indique une carte indicative quand le trajet de l’ATC ne peut pas être reconstitué."], "removed": []},
 diff --git a/test/tracker-viewport.cjs b/test/tracker-viewport.cjs
 new file mode 100644
-index 0000000..d636650
+index 0000000..382b354
 --- /dev/null
 +++ b/test/tracker-viewport.cjs
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,96 @@
 +'use strict';
 +
 +const { app, BrowserWindow } = require('electron');
@@ -656,8 +716,18 @@ index 0000000..d636650
 +
 +    byId('prep').hidden = true;
 +    byId('live').hidden = false;
++    byId('strip').innerHTML = '<div><b>AFR321</b></div>' + '<div><span class="k">Niveau</span><div class="v">FL350</div></div>'.repeat(6);
++    byId('phases').innerHTML = '<div class="ph"><i></i><span>En vol</span></div>'.repeat(9);
++    byId('telem').innerHTML = '<div><span class="k">Altitude</span><div class="v">35 000 ft</div></div>'.repeat(12);
 +    await activate('vol');
 +    const dashboard = fits(byId('map')) && fits(byId('telem')) && fits(byId('maxSay')) && layout();
++    if (!dashboard) throw new Error(JSON.stringify({
++      viewport: [innerWidth, innerHeight],
++      map: byId('map').getBoundingClientRect(),
++      telem: byId('telem').getBoundingClientRect(),
++      max: byId('maxSay').getBoundingClientRect(),
++      layout: layout()
++    }));
 +    const pages = byId('live').querySelector('.fit-sheet-pager');
 +    pages.querySelector('button:last-child').click();
 +    await flush();
@@ -669,7 +739,25 @@ index 0000000..d636650
 +    before: 'Pilote LAT101', after: 'Pilote LAT107',
 +    profileFits: true, fitsSettings: true, dashboard: true, flightPlan: true
 +  });
-+  console.log('Tracker sans défilement : tableau de vol, navlog et accès des pilotes vérifiés');
++  win.setContentSize(360, 248);
++  await win.loadFile(path.join(__dirname, '../renderer/brief.html'));
++  const overlay = await win.webContents.executeJavaScript(`(async () => {
++    const body = document.getElementById('body');
++    body.innerHTML = Array.from({ length: 5 }, (_, i) =>
++      '<section class="sec" style="min-height:110px">Étape ' + (i + 1) + '</section>').join('');
++    const flush = async () => {
++      trackerViewport.schedule();
++      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++    };
++    await flush();
++    body.querySelector('.fit-sheet-pager button:last-child').click();
++    await flush();
++    const visible = body.querySelector('.sec:not([data-fit-off])');
++    return [visible.textContent, visible.getBoundingClientRect().bottom <= innerHeight,
++      body.parentElement.scrollHeight <= body.parentElement.clientHeight + 1];
++  })()`);
++  assert.deepEqual(overlay, ['Étape 2', true, true]);
++  console.log('Tracker sans défilement : tableau de vol, navlog, accès des pilotes et briefing détaché vérifiés');
 +  clearTimeout(timeout);
 +  app.exit(0);
 +}).catch(error => { clearTimeout(timeout); console.error(error); app.exit(1); });
