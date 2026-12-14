@@ -1,0 +1,171 @@
+diff --git a/package-lock.json b/package-lock.json
+index 0dbcaf9..839799e 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "air-france-virtuel-tracker",
+-  "version": "1.1.1-test.8",
++  "version": "1.2.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "air-france-virtuel-tracker",
+-      "version": "1.1.1-test.8",
++      "version": "1.2.0",
+       "license": "UNLICENSED",
+       "dependencies": {
+         "@supabase/supabase-js": "^2.119.2",
+diff --git a/package.json b/package.json
+index 683fece..8948e2f 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "air-france-virtuel-tracker",
+-  "version": "1.1.1-test.8",
++  "version": "1.2.0",
+   "description": "Tracker de vol (ACARS) Air France Virtuel pour Microsoft Flight Simulator",
+   "main": "src/main.js",
+   "scripts": {
+diff --git a/renderer/app.js b/renderer/app.js
+index a9c6395..81756d9 100644
+--- a/renderer/app.js
++++ b/renderer/app.js
+@@ -1360,19 +1360,8 @@ function changeList(v) {
+   return '<ul>' + li('add', 'Ajouté', v.added) + li('rem', 'Retiré', v.removed) + li('fix', 'Corrigé', v.fixed) + '</ul>';
+ }
+ function stripHtml(h) { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<\/(p|li|h\d)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<li>/gi, '• '); return d.textContent.replace(/\n{3,}/g, '\n\n').trim(); }
+-$('updTest').addEventListener('change', async e => {
+-  e.target.disabled = true;
+-  try { UPD = await afv.setUpdateChannel(e.target.checked); }
+-  catch { alert('Impossible de changer de canal. Réessaie après le redémarrage du tracker.'); }
+-  renderUpdate();
+-});
+ function renderUpdate() {
+-  const locked = ['checking','downloading','ready','blocked','dev'].includes(UPD.state);
+-  $('updTest').checked = !!UPD.testChannel;
+-  $('updTest').disabled = $('btnCheckUpd').disabled = locked;
+-  $('updChannelInfo').textContent = UPD.testChannel
+-    ? 'Canal Test · Les préversions peuvent contenir des bugs. Décoche pour attendre la prochaine version stable plus récente.'
+-    : 'Canal Stable · Tu recevras uniquement les versions stables plus récentes. Vérification au démarrage puis toutes les 4 heures.';
++  $('btnCheckUpd').disabled = ['checking','downloading','ready','blocked','dev'].includes(UPD.state);
+   const u = UPD;
+   const cur = $('ver').textContent;
+   let h = '<div class="row between"><div><div class="muted small">Version installée</div><b style="font-size:18px;color:#0A1E4A">' + esc(cur) + '</b></div>';
+diff --git a/renderer/index.html b/renderer/index.html
+index 611d08f..0ede01d 100644
+--- a/renderer/index.html
++++ b/renderer/index.html
+@@ -455,10 +455,6 @@
+     <section class="tab" id="tab-maj">
+       <header class="top"><div><h1>Mises à jour</h1><div class="sub">Les nouvelles versions s’installent toutes seules</div></div><button class="btn ghost" id="btnCheckUpd">Rechercher une mise à jour</button></header>
+       <div class="body">
+-        <div class="card" style="margin-bottom:16px">
+-          <label for="updTest"><input type="checkbox" id="updTest" disabled> <b>Recevoir les versions de test</b></label>
+-          <p class="muted small" id="updChannelInfo" aria-live="polite"></p>
+-        </div>
+         <div class="card" id="updCard"></div>
+         <h3>Historique des versions</h3>
+         <div id="changelog"></div>
+diff --git a/src/changelog.json b/src/changelog.json
+index e69f8f7..b0292ae 100644
+--- a/src/changelog.json
++++ b/src/changelog.json
+@@ -1,4 +1,5 @@
+ [
++  {"version": "1.2.0", "date": "2026-12-15", "added": ["Matricule personnel attribué à la première connexion et visible dans les Réglages. La Direction valide les nouveaux comptes.", "Carte de roulage orientée selon le cap et consigne pour le prochain virage.", "Carte, paramètres de vol et Max sur un seul écran. Le navlog et les longues listes se consultent par page."], "fixed": ["Le guidage de roulage efface l’alerte au retour sur le tracé."], "removed": ["Sélecteur du canal Test dans l’édition distribuée aux pilotes."]},
+   {"version": "1.1.1-test.8", "date": "2026-12-14", "added": ["Pages adaptées à la hauteur de la fenêtre, avec pagination des listes et du navlog.", "Tableau de vol compact avec carte, paramètres et Max visibles ensemble."], "fixed": [], "removed": []},
+   {"version": "1.1.1-test.7", "date": "2026-12-14", "added": ["Matricule permanent sur le profil et validation des comptes Tracker par la Direction.", "Activation, suspension et réactivation des accès depuis les Réglages."], "fixed": [], "removed": []},
+   {"version": "1.1.1-test.6", "date": "2026-12-14", "added": ["Carte de roulage orientée dans le sens de l’avion, repère sur la prochaine manœuvre et retour au nord en vue d’ensemble."], "fixed": ["L’alerte de sortie du tracé attend un écart persistant et s’efface dès le retour sur le chemin."], "removed": []},
+diff --git a/src/channels.js b/src/channels.js
+index 5b3def0..5fb353f 100644
+--- a/src/channels.js
++++ b/src/channels.js
+@@ -1,13 +1,10 @@
+ 'use strict';
+-function configure(updater, test) {
+-  updater.setFeedURL(test
+-    ? { provider: 'generic', url: 'https://github.com/tedchalosse/tracker-test/releases/latest/download/', channel: 'latest', useMultipleRangeRequest: false }
+-    : { provider: 'github', owner: 'air-france-virtuel', repo: 'tracker' });
++function configure(updater) {
++  updater.setFeedURL({ provider: 'github', owner: 'air-france-virtuel', repo: 'tracker' });
+   updater.channel = 'latest';
+-  updater.allowPrerelease = test;
++  updater.allowPrerelease = false;
+   updater.allowDowngrade = false;
+-  return test ? 'https://github.com/tedchalosse/tracker-test/releases/latest'
+-    : 'https://github.com/air-france-virtuel/tracker/releases/latest/download/LesAilesTricolores-Tracker-Setup.exe';
++  return 'https://github.com/air-france-virtuel/tracker/releases/latest/download/LesAilesTricolores-Tracker-Setup.exe';
+ }
+ function busy(state) {
+   return ['checking', 'downloading', 'ready', 'blocked'].includes(state);
+diff --git a/src/main.js b/src/main.js
+index 2878bdb..03a82e7 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -424,9 +424,8 @@ function checkPendingUpdate() {
+ }
+ function updSend() { send('update:status', upd); }
+ function setupUpdater() {
+-  upd.testChannel = store.testChannel === true;
+   if (!app.isPackaged) { upd.state = 'dev'; return; }
+-  upd.direct = channels.configure(autoUpdater, upd.testChannel);
++  upd.direct = channels.configure(autoUpdater);
+ 
+   autoUpdater.autoDownload = true;
+   autoUpdater.autoInstallOnAppQuit = true;
+@@ -462,15 +461,6 @@ function setupUpdater() {
+     });
+   }
+   checkUpdateNow = check;
+-  handlePilot('update:channel', (_event, test) => {
+-    if (typeof test !== 'boolean' || channels.busy(upd.state) || updInstalling || test === upd.testChannel) return upd;
+-    upd.direct = channels.configure(autoUpdater, test);
+-    store.testChannel = upd.testChannel = test;
+-    saveStore();
+-    Object.assign(upd, { version: null, failed: null, notes: '', percent: 0, checkedAt: null });
+-    check();
+-    return upd;
+-  });
+   setTimeout(check, 5000);
+   setInterval(check, 4 * 60 * 60 * 1000);
+ }
+diff --git a/src/preload.js b/src/preload.js
+index c1930d4..5695697 100644
+--- a/src/preload.js
++++ b/src/preload.js
+@@ -47,7 +47,6 @@ contextBridge.exposeInMainWorld('afv', {
+   notamsClosed: (plan) => ipcRenderer.invoke('notams:closed', plan),
+   openFolder: (w) => ipcRenderer.invoke('folder:open', w),
+   getUpdate: () => ipcRenderer.invoke('update:get'),
+-  setUpdateChannel: test => ipcRenderer.invoke('update:channel', test),
+   checkUpdate: () => ipcRenderer.invoke('update:check'),
+   installUpdate: () => ipcRenderer.invoke('update:install'),
+   manualUpdate: () => ipcRenderer.invoke('update:manual'),
+diff --git a/test/channels.js b/test/channels.js
+index 78542f3..d1d71ca 100644
+--- a/test/channels.js
++++ b/test/channels.js
+@@ -2,13 +2,11 @@
+ const assert = require('node:assert/strict');
+ const { configure, busy } = require('../src/channels');
+ const updater = { setFeedURL(f) { this.feed = f; }, set channel(c) { this.current = c; this.allowDowngrade = true; } };
+-for (const test of [false, true, false]) {
+-  const direct = configure(updater, test);
+-  assert.equal(updater.current, 'latest');
+-  assert.equal(updater.allowDowngrade, false);
+-  assert.equal(updater.allowPrerelease, test);
+-  assert.equal(updater.feed.provider, test ? 'generic' : 'github');
+-  assert.equal(direct.includes('tracker-test'), test);
+-}
++const direct = configure(updater);
++assert.equal(updater.current, 'latest');
++assert.equal(updater.allowDowngrade, false);
++assert.equal(updater.allowPrerelease, false);
++assert.deepEqual(updater.feed, { provider: 'github', owner: 'air-france-virtuel', repo: 'tracker' });
++assert.equal(direct, 'https://github.com/air-france-virtuel/tracker/releases/latest/download/LesAilesTricolores-Tracker-Setup.exe');
+ for (const state of ['checking','downloading','ready','blocked']) assert.ok(busy(state));
+ for (const state of ['idle','error','uptodate']) assert.ok(!busy(state));
+\ No newline at end of file
