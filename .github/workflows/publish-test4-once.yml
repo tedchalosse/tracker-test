@@ -18,7 +18,7 @@ jobs:
           set -euo pipefail
           for i in $(seq 1 36); do
             gh run view 49531574536 --repo tedchalosse/tracker --json conclusion,status,headBranch > run.json
-            if node -e "const r=require('./run.json');process.exit(r.headBranch==='test-infos-simplifiees-1.2.1-test.5' && r.status==='completed' && r.conclusion==='success' ? 0 : 1)"; then
+            if node -e "const r=require('./run.json');process.exit(r.headBranch==='test-planning-page-unique-1.2.1-test.5' && r.status==='completed' && r.conclusion==='success' ? 0 : 1)"; then
               exit 0
             fi
             if node -e "const r=require('./run.json');process.exit(r.status==='completed' && r.conclusion!=='success' ? 0 : 1)"; then
