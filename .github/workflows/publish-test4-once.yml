@@ -1,4 +1,4 @@
-name: Publication unique Tracker 1.2.1-test.4
+name: Publication unique Tracker 1.2.1-test.5
 on:
   push:
     branches: [main]
@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: github.event.head_commit.message == 'Publish Tracker 1.2.1-test.4 on test channel'
+    if: github.event.head_commit.message == 'Publish Tracker 1.2.1-test.5 on test channel'
     runs-on: ubuntu-latest
     steps:
       - name: Attendre les tests et la compilation Windows
@@ -17,8 +17,8 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 36); do
-            gh run view 49531216576 --repo tedchalosse/tracker --json conclusion,status,headBranch > run.json
-            if node -e "const r=require('./run.json');process.exit(r.headBranch==='test-infos-simplifiees-1.2.1-test.4' && r.status==='completed' && r.conclusion==='success' ? 0 : 1)"; then
+            gh run view 49531574536 --repo tedchalosse/tracker --json conclusion,status,headBranch > run.json
+            if node -e "const r=require('./run.json');process.exit(r.headBranch==='test-infos-simplifiees-1.2.1-test.5' && r.status==='completed' && r.conclusion==='success' ? 0 : 1)"; then
               exit 0
             fi
             if node -e "const r=require('./run.json');process.exit(r.status==='completed' && r.conclusion!=='success' ? 0 : 1)"; then
@@ -34,11 +34,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh run download 49531216576 --repo tedchalosse/tracker --name tracker-version-test --dir dist
+          gh run download 49531574536 --repo tedchalosse/tracker --name tracker-version-test --dir dist
           test -s dist/test.yml
-          grep -Fx 'version: 1.2.1-test.4' dist/test.yml
+          grep -Fx 'version: 1.2.1-test.5' dist/test.yml
           grep -q 'sha512:' dist/test.yml
-          test -s dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.4.exe
+          test -s dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.5.exe
       - name: Publier seulement sur tracker-test
         shell: bash
         env:
@@ -46,7 +46,7 @@ jobs:
           GH_REPO: tedchalosse/tracker-test
         run: |
           set -euo pipefail
-          if gh release view v1.2.1-test.4 --repo "$GH_REPO" >/dev/null 2>&1; then
+          if gh release view v1.2.1-test.5 --repo "$GH_REPO" >/dev/null 2>&1; then
             echo "La version existe deja"; exit 1
           fi
-          gh release create v1.2.1-test.4 dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.4.exe dist/test.yml --repo "$GH_REPO" --prerelease --title "Tracker 1.2.1-test.4 (Test)" --notes "Infos du jour seulement : suppression visuelle de Ton prochain vol et Meteo aux aeroports. Autres rubriques et design inchanges."
+          gh release create v1.2.1-test.5 dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.5.exe dist/test.yml --repo "$GH_REPO" --prerelease --title "Tracker 1.2.1-test.5 (Test)" --notes "Planning du jour en une seule page, sans boutons Suivant/Precedent. Inclut les ajustements Infos du jour de Test.4. Canal public inchange."
