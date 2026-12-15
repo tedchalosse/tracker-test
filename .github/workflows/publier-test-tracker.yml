@@ -1,0 +1,65 @@
+name: Publier une mise à jour Test du Tracker
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: "Numéro d'exécution GitHub Actions du Tracker (source)"
+        required: true
+        default: "49519774455"
+        type: string
+      version:
+        description: "Version Test à publier"
+        required: true
+        default: "1.2.1-test.1"
+        type: string
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier les paramètres
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          RUN: ${{ inputs.source_run }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-test\.[0-9]+$ ]] || { echo "Une version Test est obligatoire"; exit 1; }
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "Identifiant d'exécution invalide"; exit 1; }
+      - name: Télécharger uniquement l'installateur validé
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.source_run }}
+        run: |
+          set -euo pipefail
+          gh run view "$RUN" --repo tedchalosse/tracker --json conclusion,headBranch > run.json
+          node -e "const r=require('./run.json'); if(r.conclusion!=='success'||!r.headBranch.startsWith('test-'))process.exit(1)"
+          mkdir -p dist
+          gh run download "$RUN" --repo tedchalosse/tracker --name tracker-version-test --dir dist
+      - name: Vérifier le manifeste et les fichiers
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ -f dist/test.yml ]] || { echo "test.yml manquant"; exit 1; }
+          grep -Fx "version: $VERSION" dist/test.yml
+          grep -q 'sha512:' dist/test.yml
+          SETUP="dist/LesAilesTricolores-Tracker-Setup-$VERSION.exe"
+          [[ -s "$SETUP" ]] || { echo "Installateur introuvable"; exit 1; }
+          echo "SETUP=$SETUP" >> "$GITHUB_ENV"
+      - name: Publier dans tracker-test uniquement
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          GH_REPO: tedchalosse/tracker-test
+        run: |
+          set -euo pipefail
+          TAG="v$VERSION"
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Cette version existe déjà : publication refusée"
+            exit 1
+          fi
+          gh release create "$TAG" "$SETUP" dist/test.yml --repo "$GH_REPO" --prerelease --title "Tracker $VERSION (Test)" --notes "Version Test uniquement. Carte Pilotes en vol compacte 150 px, agrandissement 340 px. Aucune mise à jour du canal Public."
