@@ -1,4 +1,4 @@
-name: Publication unique Tracker 1.2.1-test.7
+name: Publication unique Tracker 1.2.1-test.8
 on:
   push:
     branches: [main]
@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: github.event.head_commit.message == 'Publish Tracker 1.2.1-test.7 on test channel'
+    if: github.event.head_commit.message == 'Publish Tracker 1.2.1-test.8 on test channel'
     runs-on: ubuntu-latest
     steps:
       - name: Attendre les tests et la compilation Windows
@@ -17,8 +17,8 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 36); do
-            gh run view 49534461177 --repo tedchalosse/tracker --json conclusion,status,headBranch > run.json
-            if node -e "const r=require('./run.json');process.exit(r.headBranch==='test-briefing-page-unique-1.2.1-test.7' && r.status==='completed' && r.conclusion==='success' ? 0 : 1)"; then
+            gh run view 49536296797 --repo tedchalosse/tracker --json conclusion,status,headBranch > run.json
+            if node -e "const r=require('./run.json');process.exit(r.headBranch==='test-toutes-rubriques-page-unique-1.2.1-test.8' && r.status==='completed' && r.conclusion==='success' ? 0 : 1)"; then
               exit 0
             fi
             if node -e "const r=require('./run.json');process.exit(r.status==='completed' && r.conclusion!=='success' ? 0 : 1)"; then
@@ -34,11 +34,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh run download 49534461177 --repo tedchalosse/tracker --name tracker-version-test --dir dist
+          gh run download 49536296797 --repo tedchalosse/tracker --name tracker-version-test --dir dist
           test -s dist/test.yml
-          grep -Fx 'version: 1.2.1-test.7' dist/test.yml
+          grep -Fx 'version: 1.2.1-test.8' dist/test.yml
           grep -q 'sha512:' dist/test.yml
-          test -s dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.7.exe
+          test -s dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.8.exe
       - name: Publier seulement sur tracker-test
         shell: bash
         env:
@@ -46,7 +46,7 @@ jobs:
           GH_REPO: tedchalosse/tracker-test
         run: |
           set -euo pipefail
-          if gh release view v1.2.1-test.7 --repo "$GH_REPO" >/dev/null 2>&1; then
+          if gh release view v1.2.1-test.8 --repo "$GH_REPO" >/dev/null 2>&1; then
             echo "La version existe deja"; exit 1
           fi
-          gh release create v1.2.1-test.7 dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.7.exe dist/test.yml --repo "$GH_REPO" --prerelease --title "Tracker 1.2.1-test.7 (Test)" --notes "Briefing de Max sur une seule page sans pagination, deplacement vertical possible. Design et autres fonctions inchanges. Canal public inchange."
+          gh release create v1.2.1-test.8 dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.8.exe dist/test.yml --repo "$GH_REPO" --prerelease --title "Tracker 1.2.1-test.8 (Test)" --notes "Toutes les rubriques du Tracker sur une seule page, sans boutons de pagination. Defilement vertical si necessaire. Design inchange, pilotes publics non affectes."
