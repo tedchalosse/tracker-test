@@ -1,0 +1,52 @@
+name: Publication unique Tracker 1.2.1-test.3
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-test3-once.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.head_commit.message == 'Publish Tracker 1.2.1-test.3 on test channel'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Attendre la compilation validee sur la branche Test
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 36); do
+            gh run view 49527838869 --repo tedchalosse/tracker --json conclusion,status,headBranch > run.json
+            if node -e "const r=require('./run.json');process.exit(r.headBranch==='test-carte-carree-1.2.1-test.3' && r.status==='completed' && r.conclusion==='success' ? 0 : 1)"; then
+              exit 0
+            fi
+            if node -e "const r=require('./run.json');process.exit(r.status==='completed' && r.conclusion!=='success' ? 0 : 1)"; then
+              echo "Compilation echouee : publication annulee"; exit 1
+            fi
+            sleep 15
+          done
+          echo "Compilation non terminee : publication annulee"; exit 1
+      - name: Telecharger la compilation du Tracker Test
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh run download 49527838869 --repo tedchalosse/tracker --name tracker-version-test --dir dist
+          test -s dist/test.yml
+          grep -Fx 'version: 1.2.1-test.3' dist/test.yml
+          grep -q 'sha512:' dist/test.yml
+          test -s dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.3.exe
+      - name: Publier seulement sur tracker-test
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: tedchalosse/tracker-test
+        run: |
+          set -euo pipefail
+          if gh release view v1.2.1-test.3 --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "La version existe deja"; exit 1
+          fi
+          gh release create v1.2.1-test.3 dist/LesAilesTricolores-Tracker-Setup-1.2.1-test.3.exe dist/test.yml --repo "$GH_REPO" --prerelease --title "Tracker 1.2.1-test.3 (Test)" --notes "Test uniquement : carte carree compacte a gauche et informations des pilotes a droite. Zoom, couches et design actuel conserves."
