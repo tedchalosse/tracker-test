@@ -1,0 +1,57 @@
+name: Publication unique Tracker 1.2.2-test.4
+on:
+  push:
+    branches: [publication-test-1.2.2-test.4]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'tedchalosse/tracker-test' && github.ref == 'refs/heads/publication-test-1.2.2-test.4'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: tedchalosse/tracker-test
+      SOURCE_RUN: '50643496940'
+      SOURCE_SHA: '48cb5f479b18fb7c7cea9713dddcb3eec4c903f3'
+      SOURCE_BRANCH: preview-taxi-repere-1.2.2-test.4
+      VERSION: 1.2.2-test.4
+    steps:
+      - name: Attendre les tests et la compilation Windows du commit exact
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 36); do
+            gh run view "$SOURCE_RUN" --repo tedchalosse/tracker --json conclusion,status,headBranch,headSha > run.json
+            status=$(node -e 'const r=require("./run.json"); if (r.headBranch !== process.env.SOURCE_BRANCH || r.headSha !== process.env.SOURCE_SHA) process.exit(1); console.log(r.status === "completed" ? r.conclusion : "waiting");')
+            case "$status" in
+              success) exit 0 ;;
+              waiting) sleep 10 ;;
+              *) echo "Les tests ou la compilation Windows ont échoué : $status"; exit 1 ;;
+            esac
+          done
+          echo "Compilation Windows non terminée."; exit 1
+      - name: Vérifier l’installateur et publier sur le seul canal Test
+        shell: bash
+        run: |
+          set -euo pipefail
+          stable_before=$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)
+          gh api repos/tedchalosse/tracker/actions/artifacts/17373052928 | jq -e '.expired==false and .name=="Tracker-Taxi-Repere-1.2.2-test.4" and .workflow_run.id==50643496940 and .workflow_run.head_sha=="48cb5f479b18fb7c7cea9713dddcb3eec4c903f3"'
+          mkdir -p dist
+          curl --retry 3 --fail --location --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/tedchalosse/tracker/actions/artifacts/17373052928/zip" -o tracker-windows.zip
+          echo 'a4064654607d3ce75702d8f5bb44edf9b23a09dce3ce7c08bc07d677e02cc5fa  tracker-windows.zip' | sha256sum --check
+          unzip -q tracker-windows.zip -d dist
+          setup="LesAilesTricolores-Tracker-Setup-$VERSION.exe"
+          grep -Fx "version: $VERSION" dist/test.yml
+          grep -Fx "path: $setup" dist/test.yml
+          sha=$(openssl dgst -sha512 -binary "dist/$setup" | openssl base64 -A)
+          grep -Fx "sha512: $sha" dist/test.yml
+          grep -Fx "    size: $(stat -c %s "dist/$setup")" dist/test.yml
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Version existante : aucun fichier modifié."; exit 1
+          fi
+          gh release create "v$VERSION" "dist/$setup" dist/test.yml --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "Tracker $VERSION (Test)" --notes "Repère de fin de roulage de taille constante au zoom. Utilise la géométrie MSFS fournie par ATC LAT Test.71 si OFP, piste et voies concordent ; point d’arrêt indicatif clairement signalé, sans guidage confirmé. Canal Test uniquement."
+          gh release edit "v$VERSION" --draft=false --prerelease --latest=false
+
+          test "$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)" = "$stable_before"
+          gh release view "v$VERSION" --json isDraft,isPrerelease,assets,tagName > check.json
+          node -e 'const r=require("./check.json"),v=process.env.VERSION; if(r.isDraft||!r.isPrerelease||r.tagName!=="v"+v||!["LesAilesTricolores-Tracker-Setup-"+v+".exe","test.yml"].every(f=>r.assets.some(a=>a.name===f&&a.size>0))) process.exit(1)'
