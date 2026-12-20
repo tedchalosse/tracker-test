@@ -1,0 +1,54 @@
+name: Publication unique Tracker 1.2.2-test.2
+on:
+  push:
+    branches: [publication-test-1.2.2-test.2]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'tedchalosse/tracker-test' && github.ref == 'refs/heads/publication-test-1.2.2-test.2'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: tedchalosse/tracker-test
+      SOURCE_RUN: '50624966389'
+      SOURCE_SHA: '50bb40d0b1cdecd46e491d80cc306f43436ce23e'
+      SOURCE_BRANCH: preview-fenetres-reduites-1.2.2-test.2
+      VERSION: 1.2.2-test.2
+    steps:
+      - name: Attendre les tests et la compilation Windows du commit exact
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 36); do
+            gh run view "$SOURCE_RUN" --repo tedchalosse/tracker --json conclusion,status,headBranch,headSha > run.json
+            status=$(node -e 'const r=require("./run.json"); if (r.headBranch !== process.env.SOURCE_BRANCH || r.headSha !== process.env.SOURCE_SHA) process.exit(1); console.log(r.status === "completed" ? r.conclusion : "waiting");')
+            case "$status" in
+              success) exit 0 ;;
+              waiting) sleep 10 ;;
+              *) echo "Les tests ou la compilation Windows ont échoué : $status"; exit 1 ;;
+            esac
+          done
+          echo "Compilation Windows non terminée."; exit 1
+      - name: Vérifier l’installateur et publier sur le seul canal Test
+        shell: bash
+        run: |
+          set -euo pipefail
+          stable_before=$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)
+          mkdir -p dist
+          gh run download "$SOURCE_RUN" --repo tedchalosse/tracker --name Tracker-Fenetres-Reduites-1.2.2-test.2 --dir dist
+          setup="LesAilesTricolores-Tracker-Setup-$VERSION.exe"
+          grep -Fx "version: $VERSION" dist/test.yml
+          grep -Fx "path: $setup" dist/test.yml
+          sha=$(openssl dgst -sha512 -binary "dist/$setup" | openssl base64 -A)
+          grep -Fx "sha512: $sha" dist/test.yml
+          grep -Fx "    size: $(stat -c %s "dist/$setup")" dist/test.yml
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Version existante : aucun fichier modifié."; exit 1
+          fi
+          gh release create "v$VERSION" "dist/$setup" dist/test.yml --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "Tracker $VERSION (Test)" --notes "Ajoute un bouton Réduire dans la barre des tâches pour le briefing de Max et le Tracker de vol détachés. La réduction conserve les fenêtres et les données de vol. Canal Test uniquement."
+          gh release edit "v$VERSION" --draft=false --prerelease --latest=false
+
+          test "$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)" = "$stable_before"
+          gh release view "v$VERSION" --json isDraft,isPrerelease,assets,tagName > check.json
+          node -e 'const r=require("./check.json"),v=process.env.VERSION; if(r.isDraft||!r.isPrerelease||r.tagName!=="v"+v||!["LesAilesTricolores-Tracker-Setup-"+v+".exe","test.yml"].every(f=>r.assets.some(a=>a.name===f&&a.size>0))) process.exit(1)'
