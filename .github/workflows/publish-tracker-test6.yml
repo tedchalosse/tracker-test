@@ -1,0 +1,76 @@
+name: Publication unique Tracker 1.2.2-test.6
+on:
+  push:
+    branches: ['publication-test-1.2.2-test.6']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'tedchalosse/tracker-test' && github.ref == 'refs/heads/publication-test-1.2.2-test.6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: tedchalosse/tracker-test
+      SOURCE_RUN: '50857037318'
+      SOURCE_SHA: '62962796d0a6d8e64ea2261eac61324d7a6154c9'
+      SOURCE_BRANCH: preview-tracker-complet-1.2.2-test.6
+      ARTIFACT: '17462995297'
+      VERSION: 1.2.2-test.6
+    steps:
+      - name: Vérifier la build Windows exacte et son manifeste
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view "$SOURCE_RUN" --repo tedchalosse/tracker --json conclusion,status,headBranch,headSha > run.json
+          jq -e --arg sha "$SOURCE_SHA" --arg branch "$SOURCE_BRANCH" '.status=="completed" and .conclusion=="success" and .headSha==$sha and .headBranch==$branch' run.json
+          gh api "repos/tedchalosse/tracker/actions/artifacts/$ARTIFACT" > artifact.json
+          jq -e --arg sha "$SOURCE_SHA" '.expired==false and .name=="Tracker-Complet-1.2.2-test.6" and .workflow_run.id==50857037318 and .workflow_run.head_sha==$sha and .digest=="sha256:a5857d6fed0bae03a9cb0c89ddbafd6342ce69a773a884412d66a448d35812e4"' artifact.json
+          curl --retry 3 --fail --location --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/tedchalosse/tracker/actions/artifacts/$ARTIFACT/zip" -o tracker-windows.zip
+          echo 'a5857d6fed0bae03a9cb0c89ddbafd6342ce69a773a884412d66a448d35812e4  tracker-windows.zip' | sha256sum --check
+          mkdir dist
+          unzip -q tracker-windows.zip -d dist
+          python - <<'PY'
+          import pathlib,hashlib,base64,re,os
+          d=pathlib.Path('dist')
+          v=os.environ['VERSION']
+          file='LesAilesTricolores-Tracker-Setup-'+v+'.exe'
+          assert sorted(p.name for p in d.iterdir())==sorted([file,'test.yml'])
+          exe=(d/file).read_bytes()
+          assert exe[:2]==b'MZ'
+          manifest=(d/'test.yml').read_text()
+          digest=base64.b64encode(hashlib.sha512(exe).digest()).decode()
+          assert re.search(r'^version:\s*'+re.escape(v)+r'\s*$',manifest,re.M)
+          assert re.search(r'^path:\s*'+re.escape(file)+r'\s*$',manifest,re.M)
+          assert re.search(r'^sha512:\s*'+re.escape(digest)+r'\s*$',manifest,re.M)
+          assert re.search(r'^\s+size:\s*'+str(len(exe))+r'\s*$',manifest,re.M)
+          assert re.search(r'^\s*- url:\s*'+re.escape(file)+r'\s*$',manifest,re.M)
+          assert len(re.findall(re.escape(digest),manifest))>=2
+          PY
+          sha256sum dist/*
+      - name: Publier sur le seul canal Test
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)" = 489456340
+          test "$(gh api repos/tedchalosse/tracker/branches/main --jq .commit.sha)" = 62066e24781f902db9a75f23bb1eefeacc9f7e56
+          cat > notes.md <<'NOTES'
+          ## Tracker 1.2.2-test.6
+          - Débriefing intelligent : mesures disponibles à 1 000 et 500 ft AGL, toucher, rebonds et conseils.
+          - Rotations sans redémarrage, protection contre l'ancien OFP.
+          - Récupération des vols interrompus, rapports et fin de rotation durable ; mise à jour hangar indépendante de la fenêtre, vérification de réservation et aucun nouvel envoi après une réponse incertaine.
+          - Maintenance virtuelle estimée : moteurs, freins et pneus, historique par immatriculation.
+          - Carte interactive : trafic ADS-B observé à la demande, météo actualisée, même autorité ATC que LAT Charts et trajets scène validés.
+          - Carnet personnel : heures, progression, statistiques par avion et PDF.
+          Tests Windows et installateur validés, essai en vol MSFS restant. Pas de modification SQL ni d'annonce Discord. Canal Test uniquement, Stable inchangée.
+          NOTES
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Version existante : aucun fichier modifié."; exit 1
+          fi
+          setup="LesAilesTricolores-Tracker-Setup-$VERSION.exe"
+          gh release create "v$VERSION" "dist/$setup" dist/test.yml --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "Tracker $VERSION (Test)" --notes-file notes.md
+          gh release edit "v$VERSION" --draft=false --prerelease --latest=false
+          test "$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)" = 489456340
+          gh release view "v$VERSION" --json isDraft,isPrerelease,assets,tagName > check.json
+          jq -e --arg v "$VERSION" '.isDraft==false and .isPrerelease==true and .tagName==("v"+$v) and (.assets|length)==2' check.json
