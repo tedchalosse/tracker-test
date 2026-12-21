@@ -1,0 +1,73 @@
+name: Publication unique Tracker 1.2.2-test.7
+on:
+  push:
+    branches: ['publication-test-1.2.2-test.7']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'tedchalosse/tracker-test' && github.ref == 'refs/heads/publication-test-1.2.2-test.7'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: tedchalosse/tracker-test
+      SOURCE_RUN: '50862437916'
+      SOURCE_SHA: '52a6ee1befd4d2905e2ac1326884db49760b2c7f'
+      SOURCE_BRANCH: preview-planning-discord-1.2.2-test.7
+      ARTIFACT: '17463603723'
+      VERSION: 1.2.2-test.7
+    steps:
+      - name: Vérifier la build Windows exacte et son manifeste
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view "$SOURCE_RUN" --repo tedchalosse/tracker --json conclusion,status,headBranch,headSha > run.json
+          jq -e --arg sha "$SOURCE_SHA" --arg branch "$SOURCE_BRANCH" '.status=="completed" and .conclusion=="success" and .headSha==$sha and .headBranch==$branch' run.json
+          gh api "repos/tedchalosse/tracker/actions/artifacts/$ARTIFACT" > artifact.json
+          jq -e --arg sha "$SOURCE_SHA" '.expired==false and .name=="Tracker-Planning-Discord-1.2.2-test.7" and .workflow_run.id==50862437916 and .workflow_run.head_sha==$sha and .digest=="sha256:177401eb58dc969b86711c566d6851c928e0fda342218403224d6a7a9baf889b"' artifact.json
+          curl --retry 3 --fail --location --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/tedchalosse/tracker/actions/artifacts/$ARTIFACT/zip" -o tracker-windows.zip
+          echo '177401eb58dc969b86711c566d6851c928e0fda342218403224d6a7a9baf889b  tracker-windows.zip' | sha256sum --check
+          mkdir dist
+          unzip -q tracker-windows.zip -d dist
+          python - <<'PY'
+          import pathlib,hashlib,base64,re,os
+          d=pathlib.Path('dist')
+          v=os.environ['VERSION']
+          file='LesAilesTricolores-Tracker-Setup-'+v+'.exe'
+          assert sorted(p.name for p in d.iterdir())==sorted([file,'test.yml'])
+          exe=(d/file).read_bytes()
+          assert exe[:2]==b'MZ'
+          manifest=(d/'test.yml').read_text()
+          digest=base64.b64encode(hashlib.sha512(exe).digest()).decode()
+          assert re.search(r'^version:\s*'+re.escape(v)+r'\s*$',manifest,re.M)
+          assert re.search(r'^path:\s*'+re.escape(file)+r'\s*$',manifest,re.M)
+          assert re.search(r'^sha512:\s*'+re.escape(digest)+r'\s*$',manifest,re.M)
+          assert re.search(r'^\s+size:\s*'+str(len(exe))+r'\s*$',manifest,re.M)
+          assert re.search(r'^\s*- url:\s*'+re.escape(file)+r'\s*$',manifest,re.M)
+          assert len(re.findall(re.escape(digest),manifest))>=2
+          PY
+          sha256sum dist/*
+      - name: Publier sur le seul canal Test
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)" = 489456340
+          test "$(gh api repos/tedchalosse/tracker/branches/main --jq .commit.sha)" = 62066e24781f902db9a75f23bb1eefeacc9f7e56
+          cat > notes.md <<'NOTES'
+          ## Tracker 1.2.2-test.7
+          - Planning Discord : les sept types actifs du hangar (A319, A320, A321, A350-900, 737-800, 737 MAX 8, 777-300ER).
+          - Régénération automatique lors d'un ajout, déplacement ou retrait depuis le Tracker et actualisation chaque minute lorsque le Tracker est ouvert.
+          - Aéroport et type lus depuis le hangar partagé ; aucune entrée fictive. Répartition équitable des rotations dans la limite de 40 lignes du serveur.
+          Tests Windows et installateur validés ; affichage réel Discord à vérifier après installation. Aucune modification SQL ni annonce de version Discord. Canal Test uniquement, Stable inchangée.
+          NOTES
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Version existante : aucun fichier modifié."; exit 1
+          fi
+          setup="LesAilesTricolores-Tracker-Setup-$VERSION.exe"
+          gh release create "v$VERSION" "dist/$setup" dist/test.yml --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "Tracker $VERSION (Test)" --notes-file notes.md
+          gh release edit "v$VERSION" --draft=false --prerelease --latest=false
+          test "$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)" = 489456340
+          gh release view "v$VERSION" --json isDraft,isPrerelease,assets,tagName > check.json
+          jq -e --arg v "$VERSION" '.isDraft==false and .isPrerelease==true and .tagName==("v"+$v) and (.assets|length)==2' check.json
