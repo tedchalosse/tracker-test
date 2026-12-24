@@ -1,0 +1,20 @@
+name: Archiver les anciennes branches Test — 24 décembre
+on:
+  push:
+    branches: ['archive/test-history-2026-12-24']
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  archive:
+    if: github.repository == 'tedchalosse/tracker-test' && github.ref == 'refs/heads/archive/test-history-2026-12-24'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Archiver et vérifier les références autorisées
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash maintenance/cleanup-test-20261224.sh

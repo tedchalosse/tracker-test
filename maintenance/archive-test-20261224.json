@@ -1,0 +1,334 @@
+{
+  "repo": "tedchalosse/tracker-test",
+  "base": "3c0bcd02e972e1231c7b4ffa89959df2fed1ff0e",
+  "tree": "6e93eaad21359a05a58b9cce44c4e1cc9fc8206f",
+  "deleteBranches": [
+    {
+      "name": "publication-1.1.1-test.8",
+      "sha": "a43f0c8c36f085f43cce70a2269e33ecc7b26a46"
+    },
+    {
+      "name": "publication-test-1.2.1-test.10",
+      "sha": "363a20b9e7da70b34b26d9200db11e5dfa350a84"
+    },
+    {
+      "name": "publication-test-1.2.1-test.11",
+      "sha": "015afcd6b3f4d8d0ea110d40dd1f1689197b5e7d"
+    },
+    {
+      "name": "publication-test-1.2.1-test.12",
+      "sha": "d03e717d020fcd1c45bedcbd8cf0914abe5813c5"
+    },
+    {
+      "name": "publication-test-1.2.1-test.13",
+      "sha": "9f365cbe1666b2cea53f6bcf58727730b7f95a69"
+    },
+    {
+      "name": "publication-test-1.2.1-test.14",
+      "sha": "0c8e21dc51fda7ac8e331a7072f9740a028b3396"
+    },
+    {
+      "name": "publication-test-1.2.1-test.15",
+      "sha": "5567bef1e6811f8e8b55e5f395f05a447b00c586"
+    },
+    {
+      "name": "publication-test-1.2.2-test.1",
+      "sha": "f4e92cf920baf68d54a7fbeebedc1e20e60e7abe"
+    },
+    {
+      "name": "publication-test-1.2.2-test.2",
+      "sha": "fe82452f55ffe72b0a78a6d0d01a6dc825494e3e"
+    },
+    {
+      "name": "publication-test-1.2.2-test.3",
+      "sha": "f40403282aeccde2754b961f38e4830c47d49217"
+    },
+    {
+      "name": "publication-test-1.2.2-test.4",
+      "sha": "b7a02b851263404a3d5bbdd2c082bc7f7a655048"
+    },
+    {
+      "name": "publication-test-1.2.2-test.5",
+      "sha": "e255bc46c4915950a9a6501ca0399266f1569a6b"
+    },
+    {
+      "name": "publication-test-1.2.2-test.6",
+      "sha": "ca6631b177a9b9b9d2e9d198eaca5a4f7449d25d"
+    },
+    {
+      "name": "publication-test-1.2.2-test.7",
+      "sha": "f9f6c0cf3401b72be29282cc01fd858a9497affe"
+    },
+    {
+      "name": "publication-test-1.2.2-test.8",
+      "sha": "769906486c58988ab1d793bce7522b6f60bec083"
+    },
+    {
+      "name": "publication-test-1.2.2-test.9",
+      "sha": "950a227d74ed6a607d63b31e32be964b64e8b82f"
+    },
+    {
+      "name": "publication-test-1.2.2-test.10",
+      "sha": "901401b33f9dbe277b9c3af632110a6101c3387b"
+    },
+    {
+      "name": "publication-test-1.2.2-test.11",
+      "sha": "9fa3f1a99138c7b83641aaf3928bab5a2c8abb9f"
+    },
+    {
+      "name": "publication-test-1.2.2-test.12",
+      "sha": "b00619d4debd8d2d3b3f01b7bec645b4c93f72de"
+    },
+    {
+      "name": "publication-test-1.2.2-test.13",
+      "sha": "5fc68090e4eb44c6985c3744d9abc9633b8688c8"
+    },
+    {
+      "name": "publication-test-1.2.2-test.15",
+      "sha": "f21fc8503bafa976b33541628f29772f58114984"
+    },
+    {
+      "name": "publication-test-1.2.2-test.18",
+      "sha": "63ea30f26137d6aa60a82e11057800d99f3e5004"
+    },
+    {
+      "name": "publication-test-1.2.2-test.20",
+      "sha": "40eda61d268d4754c629e97194f373d3ee8bc4ea"
+    },
+    {
+      "name": "publication-test-1.2.2-test.22",
+      "sha": "170c72c0449a90c387de5e85de39e9168532e497"
+    }
+  ],
+  "deleteReleases": [
+    {
+      "id": 495499306,
+      "tag": "v1.2.2-test.22",
+      "name": "Tracker 1.2.2-test.22 (Test)"
+    },
+    {
+      "id": 495467119,
+      "tag": "v1.2.2-test.20",
+      "name": "Tracker 1.2.2-test.20 (Test)"
+    },
+    {
+      "id": 495430617,
+      "tag": "v1.2.2-test.18",
+      "name": "Tracker 1.2.2-test.18 (Test)"
+    },
+    {
+      "id": 495355325,
+      "tag": "v1.2.2-test.15",
+      "name": "Tracker 1.2.2-test.15 (Test)"
+    },
+    {
+      "id": 495318122,
+      "tag": "v1.2.2-test.13",
+      "name": "Tracker 1.2.2-test.13 (Test)"
+    },
+    {
+      "id": 495278942,
+      "tag": "v1.2.2-test.12",
+      "name": "Tracker 1.2.2-test.12 (Test)"
+    },
+    {
+      "id": 495251458,
+      "tag": "v1.2.2-test.11",
+      "name": "Tracker 1.2.2-test.11 (Test)"
+    },
+    {
+      "id": 492518616,
+      "tag": "v1.2.2-test.9",
+      "name": "Tracker 1.2.2-test.9 (Test)"
+    },
+    {
+      "id": 493405006,
+      "tag": "v1.2.2-test.10",
+      "name": "Tracker 1.2.2-test.10 (Test)"
+    },
+    {
+      "id": 491827879,
+      "tag": "v1.2.2-test.8",
+      "name": "Tracker 1.2.2-test.8 (Test)"
+    },
+    {
+      "id": 491621185,
+      "tag": "v1.2.2-test.7",
+      "name": "Tracker 1.2.2-test.7 (Test)"
+    },
+    {
+      "id": 491598869,
+      "tag": "v1.2.2-test.6",
+      "name": "Tracker 1.2.2-test.6 (Test)"
+    },
+    {
+      "id": 490340832,
+      "tag": "v1.2.2-test.5",
+      "name": "Tracker 1.2.2-test.5 (Test)"
+    },
+    {
+      "id": 490150778,
+      "tag": "v1.2.2-test.4",
+      "name": "Tracker 1.2.2-test.4 (Test)"
+    },
+    {
+      "id": 490033069,
+      "tag": "v1.2.2-test.3",
+      "name": "Tracker 1.2.2-test.3 (Test)"
+    },
+    {
+      "id": 490006990,
+      "tag": "v1.2.2-test.2",
+      "name": "Tracker 1.2.2-test.2 (Test)"
+    },
+    {
+      "id": 489998542,
+      "tag": "v1.2.2-test.1",
+      "name": "Tracker 1.2.2-test.1 (Test)"
+    },
+    {
+      "id": 488299659,
+      "tag": "v1.2.1-test.15",
+      "name": "Tracker 1.2.1-test.15 (Test)"
+    },
+    {
+      "id": 488273395,
+      "tag": "v1.2.1-test.14",
+      "name": "Tracker 1.2.1-test.14 (Test)"
+    },
+    {
+      "id": 488095959,
+      "tag": "v1.2.1-test.13",
+      "name": "Tracker 1.2.1-test.13 (Test)"
+    },
+    {
+      "id": 486803341,
+      "tag": "v1.2.1-test.12",
+      "name": "Tracker 1.2.1-test.12 (Test)"
+    },
+    {
+      "id": 485566653,
+      "tag": "v1.2.1-test.11",
+      "name": "Tracker 1.2.1-test.11 (Test)"
+    },
+    {
+      "id": 485080477,
+      "tag": "v1.2.1-test.10",
+      "name": "Tracker 1.2.1-test.10 (Test)"
+    },
+    {
+      "id": 483805402,
+      "tag": "v1.2.1-test.9",
+      "name": "Tracker 1.2.1-test.9 (Test)"
+    },
+    {
+      "id": 483169891,
+      "tag": "v1.2.1-test.8",
+      "name": "Tracker 1.2.1-test.8 (Test)"
+    },
+    {
+      "id": 483156469,
+      "tag": "v1.2.1-test.7",
+      "name": "Tracker 1.2.1-test.7 (Test)"
+    },
+    {
+      "id": 483146865,
+      "tag": "v1.2.1-test.6",
+      "name": "Tracker 1.2.1-test.6 (Test)"
+    },
+    {
+      "id": 483136957,
+      "tag": "v1.2.1-test.5",
+      "name": "Tracker 1.2.1-test.5 (Test)"
+    },
+    {
+      "id": 483132948,
+      "tag": "v1.2.1-test.4",
+      "name": "Tracker 1.2.1-test.4 (Test)"
+    },
+    {
+      "id": 483110182,
+      "tag": "v1.2.1-test.3",
+      "name": "Tracker 1.2.1-test.3 (Test)"
+    },
+    {
+      "id": 483079605,
+      "tag": "v1.2.1-test.2",
+      "name": "Tracker 1.2.1-test.2 (Test)"
+    },
+    {
+      "id": 482422350,
+      "tag": "v1.1.1-test.8",
+      "name": "Tracker 1.1.1-test.8"
+    },
+    {
+      "id": 481872320,
+      "tag": "v1.1.1-test.6",
+      "name": "Tracker 1.1.1-test.6 – Guidage de roulage"
+    },
+    {
+      "id": 480918600,
+      "tag": "v1.1.1-test.5",
+      "name": "Tracker 1.1.1-test.5 – Carte de roulage"
+    },
+    {
+      "id": 480716123,
+      "tag": "v1.1.1-test.4",
+      "name": "Tracker 1.1.1-test.4 – Roulage avec noms composés"
+    },
+    {
+      "id": 480367674,
+      "tag": "v1.1.1-test.3",
+      "name": "Tracker 1.1.1-test.3 – Max et les paliers"
+    }
+  ],
+  "keepBranches": [
+    {
+      "name": "main",
+      "sha": "40bd91731612f08c3d0df85ad6ee395ab4fee3c1"
+    },
+    {
+      "name": "publication-test-1.2.2-test.23",
+      "sha": "7c91c282b52ce55e5705f7d6e7f5d064246bccb3"
+    },
+    {
+      "name": "publication-test-1.2.2-test.24",
+      "sha": "3c0bcd02e972e1231c7b4ffa89959df2fed1ff0e"
+    }
+  ],
+  "keepReleases": [
+    {
+      "id": 495948985,
+      "tag": "v1.2.2-test.23",
+      "assets": [
+        {
+          "name": "LesAilesTricolores-Tracker-Setup-1.2.2-test.23.exe",
+          "size": 106763605,
+          "digest": "sha256:50f166cb9f6db0845c210d222f3742ec5aa1e7fdd81627bf82bfa47b63cdc335"
+        },
+        {
+          "name": "test.yml",
+          "size": 405,
+          "digest": "sha256:e9d208b4011e40fde1d937a55700e9c9f1bc629457661681e8ca7cad757d1463"
+        }
+      ]
+    },
+    {
+      "id": 496113116,
+      "tag": "v1.2.2-test.24",
+      "assets": [
+        {
+          "name": "LesAilesTricolores-Tracker-Setup-1.2.2-test.24.exe",
+          "size": 106812270,
+          "digest": "sha256:a9855387535e5010235c5db349d778b7d3e7a8046c524957e4165aecc0f33aee"
+        },
+        {
+          "name": "test.yml",
+          "size": 405,
+          "digest": "sha256:9e2a5d6ab7994f78223c525eb772e0c99194f7d9f3696fc7856b0b98b92c5a41"
+        }
+      ]
+    }
+  ],
+  "explanation": "Tous les anciens tips sont parents de l’archive. Les anciens fichiers d’installation Test ne restent pas publiés ; sources, tags et Stable conservés."
+}
