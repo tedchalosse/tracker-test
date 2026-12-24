@@ -1,0 +1,133 @@
+name: Publication unique Tracker 1.2.2-test.24
+on:
+  push:
+    branches: ['publication-test-1.2.2-test.24']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'tedchalosse/tracker-test' && github.ref == 'refs/heads/publication-test-1.2.2-test.24'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: tedchalosse/tracker-test
+      SOURCE_RUN: '51586804237'
+      SOURCE_SHA: 'fe7d3caa65f119dcbac000a330fe930d540cddba'
+      SOURCE_BRANCH: preview-crew-roster-1.2.2-test.24
+      ARTIFACT: '17768976728'
+      VERSION: 1.2.2-test.24
+    steps:
+      - name: Vérifier la build Windows exacte et son manifeste
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view "$SOURCE_RUN" --repo tedchalosse/tracker --json conclusion,status,headBranch,headSha > run.json
+          jq -e --arg sha "$SOURCE_SHA" --arg branch "$SOURCE_BRANCH" '.status=="completed" and .conclusion=="success" and .headSha==$sha and .headBranch==$branch' run.json
+          test "$(gh api repos/tedchalosse/tracker/git/commits/$SOURCE_SHA --jq .tree.sha)" = 40f29ff4126ec2467c6c06521311f24b4ae053dd
+          gh api "repos/tedchalosse/tracker/actions/artifacts/$ARTIFACT" > artifact.json
+          jq -e --arg sha "$SOURCE_SHA" '.expired==false and .name=="Tracker-Feuille-Service-1.2.2-test.24" and .workflow_run.id==51586804237 and .workflow_run.head_sha==$sha and .workflow_run.head_branch=="preview-crew-roster-1.2.2-test.24" and .size_in_bytes==106830402 and .digest=="sha256:41e586100601111306578d1bc5856d9455951eaa8068a2385a271ea6f1d4b2e1"' artifact.json
+          curl --retry 3 --fail --location --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/tedchalosse/tracker/actions/artifacts/$ARTIFACT/zip" -o tracker-windows.zip
+          echo '41e586100601111306578d1bc5856d9455951eaa8068a2385a271ea6f1d4b2e1  tracker-windows.zip' | sha256sum --check
+          mkdir dist
+          unzip -q tracker-windows.zip -d dist
+          python - <<'PY'
+          import pathlib,hashlib,base64,re,os
+          d=pathlib.Path('dist')
+          v=os.environ['VERSION']
+          file='LesAilesTricolores-Tracker-Setup-'+v+'.exe'
+          assert sorted(p.name for p in d.iterdir())==sorted([file,'test.yml'])
+          exe=(d/file).read_bytes()
+          assert exe[:2]==b'MZ'
+          manifest=(d/'test.yml').read_text()
+          digest=base64.b64encode(hashlib.sha512(exe).digest()).decode()
+          assert re.search(r'^version:\s*'+re.escape(v)+r'\s*$',manifest,re.M)
+          assert re.search(r'^path:\s*'+re.escape(file)+r'\s*$',manifest,re.M)
+          assert re.search(r'^sha512:\s*'+re.escape(digest)+r'\s*$',manifest,re.M)
+          assert re.search(r'^\s+size:\s*'+str(len(exe))+r'\s*$',manifest,re.M)
+          assert re.search(r'^\s*- url:\s*'+re.escape(file)+r'\s*$',manifest,re.M)
+          assert len(re.findall(re.escape(digest),manifest))>=2
+          PY
+          test "$(stat -c %s "dist/LesAilesTricolores-Tracker-Setup-$VERSION.exe")" = 106812270
+          test "$(stat -c %s dist/test.yml)" = 405
+          echo "a9855387535e5010235c5db349d778b7d3e7a8046c524957e4165aecc0f33aee  dist/LesAilesTricolores-Tracker-Setup-$VERSION.exe" | sha256sum --check
+          echo '9e2a5d6ab7994f78223c525eb772e0c99194f7d9f3696fc7856b0b98b92c5a41  dist/test.yml' | sha256sum --check
+          sha256sum dist/*
+      - name: Publier sur le seul canal Test
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)" = 493422565
+          test "$(gh api repos/tedchalosse/tracker/git/ref/tags/v1.2.2 --jq .object.sha)" = aac88a352e0b97825f9ba4c1f418ac20b4c2ea66
+          test "$(gh api repos/tedchalosse/tracker/branches/main --jq .commit.sha)" = 62066e24781f902db9a75f23bb1eefeacc9f7e56
+          test "$(gh api repos/tedchalosse/tracker-test/branches/main --jq .commit.sha)" = 40bd91731612f08c3d0df85ad6ee395ab4fee3c1
+          test "$(gh api repos/tedchalosse/tracker-test/releases/latest --jq .id)" = 482422350
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.13 | jq -e '.id==495318122 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==930828053 and .digest=="sha256:e511f73c0d99a2b967b6eecc9be96c69b1bee6addf00445df9f1e1983a3e45e1" and .size==106732984)) and (.assets|any(.id==930828054 and .digest=="sha256:1d771b9aca3521c9566b05e26305029694dc351dca346bc2dbfa902798ccfc38" and .size==405))'
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.15 | jq -e '.id==495355325 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==931002903 and .digest=="sha256:7a45371b1d80c2c2076c32ab8835c7916a56c9b20344add7b733ff1925629c74" and .size==106745004)) and (.assets|any(.id==931002907 and .digest=="sha256:00573c301fe399723d908792135ad6651dd536570893f7b86c616b781fcb08d6" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.15 --jq .object.sha)" = f21fc8503bafa976b33541628f29772f58114984
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.18 | jq -e '.id==495430617 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==931376647 and .digest=="sha256:98c3d5258946dc0ba2cc80f6d1d3fac92f3ddbb236b341ddbc5ada46243ce524" and .size==106786710)) and (.assets|any(.id==931376649 and .digest=="sha256:290c177527e585e7a25748e42d4a7bb4e2d41a618a5569d45a59056e5ab43a9f" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.18 --jq .object.sha)" = 63ea30f26137d6aa60a82e11057800d99f3e5004
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.20 | jq -e '.id==495467119 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==931557649 and .digest=="sha256:78ab555fc8d6d2a5bd756d2f83e38508ceaa1d7b1f092b8edf3e195fb82612b5" and .size==106753137)) and (.assets|any(.id==931557658 and .digest=="sha256:51b8d4a3d13e1767402e263578867f8c2909c1f8703164ad1c610aac163ce9c6" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.20 --jq .object.sha)" = 40eda61d268d4754c629e97194f373d3ee8bc4ea
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.22 | jq -e '.id==495499306 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==931721328 and .digest=="sha256:0562de69de15081462a52ac476079cbc006bfc04f9e03b4330eee37f711e3636" and .size==106737913)) and (.assets|any(.id==931721327 and .digest=="sha256:def0b7d0f5ab9babf073c7153aea6f90aa63c59928f69ae1b0d2359c7b2ad5e7" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.22 --jq .object.sha)" = 170c72c0449a90c387de5e85de39e9168532e497
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.23 | jq -e '.id==495948985 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==933811653 and .digest=="sha256:50f166cb9f6db0845c210d222f3742ec5aa1e7fdd81627bf82bfa47b63cdc335" and .size==106763605)) and (.assets|any(.id==933811652 and .digest=="sha256:e9d208b4011e40fde1d937a55700e9c9f1bc629457661681e8ca7cad757d1463" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.23 --jq .object.sha)" = 7c91c282b52ce55e5705f7d6e7f5d064246bccb3
+          for absent in 14 16 17 19 21; do
+            if gh release view "v1.2.2-test.$absent" >/dev/null 2>&1; then echo "Test.$absent présent : arrêt."; exit 1; fi
+          done
+          cat > notes.md <<'NOTES'
+          ## Tracker 1.2.2-test.24 — Planning des équipages
+          - Calendrier volontaire de 14 jours en une seule déclaration ; heures UTC et créneaux nocturnes.
+          - Direction : préparation et publication du planning prévisionnel à partir du programme, des qualifications, des disponibilités et de la flotte. Rotations chaînées, repos et limites de service adaptés à la simulation ; les états réels sont revérifiés le jour J.
+          - Feuilles de service pilote et prévisionnelles A4 enregistrées dans Documents / Les Ailes Tricolores / Feuilles de service, sans écrasement. Une feuille du secteur personnel prêt ouvre SimBrief prérempli : vol, avion, immatriculation, aérodromes, date et créneau UTC. Génération SimBrief toujours volontaire ; aucune réservation implicite, aucun envoi Discord.
+          - Module serveur [Test.24](https://github.com/tedchalosse/tracker/blob/fe7d3caa65f119dcbac000a330fe930d540cddba/supabase/crew-roster-preview.sql) : compatible avec Test.23, installé sur le serveur LAT après autorisation distincte, sauvegarde préalable et contrôle transactionnel des données existantes. Aucun vol du jour déplacé ni pilote affecté sans disponibilité.
+          - Windows x64, PostgreSQL isolé, Electron aux trois tailles, PDF A4 réel, préremplissage officiel SimBrief, mise à niveau Test.23→24 et conservation des données de test vérifiés. MSFS et connexion SimBrief réels à confirmer par le pilote.
+          - Canal Test uniquement ; Stable inchangée.
+          NOTES
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Version existante : aucun fichier modifié."; exit 1
+          fi
+          setup="LesAilesTricolores-Tracker-Setup-$VERSION.exe"
+          gh release create "v$VERSION" "dist/$setup" dist/test.yml --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "Tracker $VERSION (Test)" --notes-file notes.md
+          gh release view "v$VERSION" --json isDraft,isPrerelease,assets > draft.json
+          jq -e '.isDraft and .isPrerelease and (.assets|length)==2' draft.json
+          mkdir -p verified
+          gh release download "v$VERSION" --pattern "$setup" --pattern test.yml --dir verified
+          cmp "dist/$setup" "verified/$setup"
+          cmp dist/test.yml verified/test.yml
+          gh release edit "v$VERSION" --draft=false --prerelease --latest=false
+          mkdir -p published
+          gh release download "v$VERSION" --pattern "$setup" --pattern test.yml --dir published
+          cmp "dist/$setup" "published/$setup"
+          cmp dist/test.yml published/test.yml
+          test "$(gh api repos/tedchalosse/tracker/releases/latest --jq .id)" = 493422565
+          test "$(gh api repos/tedchalosse/tracker/git/ref/tags/v1.2.2 --jq .object.sha)" = aac88a352e0b97825f9ba4c1f418ac20b4c2ea66
+          test "$(gh api repos/tedchalosse/tracker/branches/main --jq .commit.sha)" = 62066e24781f902db9a75f23bb1eefeacc9f7e56
+          test "$(gh api repos/tedchalosse/tracker-test/branches/main --jq .commit.sha)" = 40bd91731612f08c3d0df85ad6ee395ab4fee3c1
+          test "$(gh api repos/tedchalosse/tracker-test/releases/latest --jq .id)" = 482422350
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.13 | jq -e '.id==495318122 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==930828053 and .digest=="sha256:e511f73c0d99a2b967b6eecc9be96c69b1bee6addf00445df9f1e1983a3e45e1" and .size==106732984)) and (.assets|any(.id==930828054 and .digest=="sha256:1d771b9aca3521c9566b05e26305029694dc351dca346bc2dbfa902798ccfc38" and .size==405))'
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.15 | jq -e '.id==495355325 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==931002903 and .digest=="sha256:7a45371b1d80c2c2076c32ab8835c7916a56c9b20344add7b733ff1925629c74" and .size==106745004)) and (.assets|any(.id==931002907 and .digest=="sha256:00573c301fe399723d908792135ad6651dd536570893f7b86c616b781fcb08d6" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.15 --jq .object.sha)" = f21fc8503bafa976b33541628f29772f58114984
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.18 | jq -e '.id==495430617 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==931376647 and .digest=="sha256:98c3d5258946dc0ba2cc80f6d1d3fac92f3ddbb236b341ddbc5ada46243ce524" and .size==106786710)) and (.assets|any(.id==931376649 and .digest=="sha256:290c177527e585e7a25748e42d4a7bb4e2d41a618a5569d45a59056e5ab43a9f" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.18 --jq .object.sha)" = 63ea30f26137d6aa60a82e11057800d99f3e5004
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.20 | jq -e '.id==495467119 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==931557649 and .digest=="sha256:78ab555fc8d6d2a5bd756d2f83e38508ceaa1d7b1f092b8edf3e195fb82612b5" and .size==106753137)) and (.assets|any(.id==931557658 and .digest=="sha256:51b8d4a3d13e1767402e263578867f8c2909c1f8703164ad1c610aac163ce9c6" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.20 --jq .object.sha)" = 40eda61d268d4754c629e97194f373d3ee8bc4ea
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.22 | jq -e '.id==495499306 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==931721328 and .digest=="sha256:0562de69de15081462a52ac476079cbc006bfc04f9e03b4330eee37f711e3636" and .size==106737913)) and (.assets|any(.id==931721327 and .digest=="sha256:def0b7d0f5ab9babf073c7153aea6f90aa63c59928f69ae1b0d2359c7b2ad5e7" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.22 --jq .object.sha)" = 170c72c0449a90c387de5e85de39e9168532e497
+          gh api repos/tedchalosse/tracker-test/releases/tags/v1.2.2-test.23 | jq -e '.id==495948985 and .prerelease and (.draft|not) and (.assets|length)==2 and (.assets|any(.id==933811653 and .digest=="sha256:50f166cb9f6db0845c210d222f3742ec5aa1e7fdd81627bf82bfa47b63cdc335" and .size==106763605)) and (.assets|any(.id==933811652 and .digest=="sha256:e9d208b4011e40fde1d937a55700e9c9f1bc629457661681e8ca7cad757d1463" and .size==405))'
+          test "$(gh api repos/tedchalosse/tracker-test/git/ref/tags/v1.2.2-test.23 --jq .object.sha)" = 7c91c282b52ce55e5705f7d6e7f5d064246bccb3
+          for absent in 14 16 17 19 21; do
+            if gh release view "v1.2.2-test.$absent" >/dev/null 2>&1; then echo "Test.$absent présent : arrêt."; exit 1; fi
+          done
+          gh api "repos/tedchalosse/tracker-test/releases/tags/v$VERSION" > check.json
+          jq -e --arg v "$VERSION" --arg commit "$GITHUB_SHA" '.draft==false and .prerelease==true and .tag_name==("v"+$v) and .target_commitish==$commit and (.assets|length)==2' check.json
+          test "$(gh api "repos/tedchalosse/tracker-test/git/ref/tags/v$VERSION" --jq .object.sha)" = "$GITHUB_SHA"
+          for file in "dist/$setup" dist/test.yml; do
+            name="$(basename "$file")"
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            size="$(stat -c %s "$file")"
+            jq -e --arg name "$name" --arg digest "$digest" --argjson size "$size" '.assets | any(.name==$name and .digest==$digest and .size==$size and .state=="uploaded")' check.json
+            printf '%s %s %s\n' "$name" "$size" "$digest"
+          done
