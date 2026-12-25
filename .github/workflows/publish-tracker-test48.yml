@@ -33,11 +33,11 @@ jobs:
           mkdir dist
           unzip -q tracker-windows.zip -d dist
           python - <<'PY'
-          import pathlib,hashlib,base64,re,os
+          import pathlib,hashlib,base64,re,os,json
           d=pathlib.Path('dist')
           v=os.environ['VERSION']
           file='LesAilesTricolores-Tracker-Setup-'+v+'.exe'
-          assert sorted(p.name for p in d.iterdir())==sorted([file,'test.yml'])
+          assert sorted(p.name for p in d.iterdir())==sorted([file,'test.yml','build-evidence.json'])
           exe=(d/file).read_bytes()
           assert exe[:2]==b'MZ'
           manifest=(d/'test.yml').read_text()
@@ -48,11 +48,14 @@ jobs:
           assert re.search(r'^\s+size:\s*'+str(len(exe))+r'\s*$',manifest,re.M)
           assert re.search(r'^\s*- url:\s*'+re.escape(file)+r'\s*$',manifest,re.M)
           assert len(re.findall(re.escape(digest),manifest))>=2
+          proof=json.loads((d/'build-evidence.json').read_text())
+          assert proof=={'file':file,'size':len(exe),'sha256':hashlib.sha256(exe).hexdigest(),'sha512':digest,'manifestSha256':hashlib.sha256((d/'test.yml').read_bytes()).hexdigest(),'version':v}
           PY
           test "$(stat -c %s dist/test.yml)" = 405
           test "$(stat -c %s dist/LesAilesTricolores-Tracker-Setup-$VERSION.exe)" = 107794157
           echo "35b114f535109b5ff58bca1b1d269e35efaedfb79d3e477a5a81d9ea3fc4f8e4  dist/LesAilesTricolores-Tracker-Setup-$VERSION.exe" | sha256sum --check
           echo 'fb0d738474bb828c1e8d77c52bd45731f162d82594851db1156c7e5cf5c1b3cf  dist/test.yml' | sha256sum --check
+          echo '77b28c3ff215760897c2b10f3c12eb1eea4556525081fed1130f3902749466b2  dist/build-evidence.json' | sha256sum --check
           sha256sum dist/*
       - name: Publier sur le seul canal Test
         shell: bash
